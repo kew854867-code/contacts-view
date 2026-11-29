@@ -22,8 +22,8 @@ button{padding:6px 14px;border-radius:8px;border:1px solid #9998;background:tran
 </style></head><body>
 <div id="gate">
   <h1>联系人总库</h1>
-  <div class="sub">数据存放在私有仓库里，输入访问钥匙才能打开。钥匙只保存在你这台设备的浏览器里。</div>
-  <input type="password" id="key" placeholder="粘贴访问钥匙 (GitHub token)">
+  <div class="sub">输入密码打开。密码只保存在你这台设备的浏览器里，下次自动打开。</div>
+  <input type="password" id="pw" placeholder="输入密码" autocomplete="current-password">
   <div style="height:10px"></div>
   <button id="open" style="width:100%;padding:10px">打开</button>
   <div class="err" id="gerr"></div>
@@ -35,22 +35,20 @@ button{padding:6px 14px;border-radius:8px;border:1px solid #9998;background:tran
   <div class="chips" id="chips"></div>
   <table><thead><tr><th>姓名</th><th>公司</th><th>职位</th><th>邮箱</th><th>LinkedIn</th><th>来源</th></tr></thead><tbody id="tb"></tbody></table>
   <div class="pager"><button id="prev">上一页</button><span id="pg"></span><button id="next">下一页</button>
-  <span style="flex:1"></span><button id="wipe">清除本机钥匙</button></div>
+  <span style="flex:1"></span><button id="wipe">清除本机密码</button></div>
 </div>
 <script>
-const OWNER='kew854867-code', REPO='contacts-db';
-function parseCSV(t){const rows=[];let r=[],c='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];
-  if(q){if(ch=='"'){if(t[i+1]=='"'){c+='"';i++;}else q=false;}else c+=ch;}
-  else if(ch=='"')q=true; else if(ch==','){r.push(c);c='';}
-  else if(ch=='\n'){r.push(c);rows.push(r);r=[];c='';} else if(ch!='\r')c+=ch;}
-  if(c||r.length){r.push(c);rows.push(r);} return rows;}
-async function fetchCSV(path, token){
-  const res = await fetch('https://api.github.com/repos/'+OWNER+'/'+REPO+'/contents/'+path,
-    {headers:{'Authorization':'Bearer '+token,'Accept':'application/vnd.github.raw+json'}});
-  if(!res.ok) throw new Error('HTTP '+res.status);
-  return res.text();}
-let ROWS=[], SOURCES=[], sel=new Set(), q='', page=0; const PAGE=50;
+let ROWS=[], sel=new Set(), q='', page=0; const PAGE=50;
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+async function unlock(pw){
+  const enc = await (await fetch('data.enc.json', {cache:'no-store'})).json();
+  const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey(
+    {name:'PBKDF2', salt:b64(enc.salt), iterations:enc.iter, hash:'SHA-256'},
+    km, {name:'AES-GCM', length:256}, false, ['decrypt']);
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:b64(enc.iv)}, key, b64(enc.ct));
+  return JSON.parse(new TextDecoder().decode(pt)); }
 function render(){ const f=ROWS.filter(r=>{ if(sel.size && !r.sources.some(s=>sel.has(s)))return false;
     if(!q)return true; return (r.name+' '+r.company+' '+r.title+' '+r.email).toLowerCase().includes(q); });
   const pages=Math.max(1,Math.ceil(f.length/PAGE)); if(page>=pages)page=pages-1;
@@ -60,30 +58,19 @@ function render(){ const f=ROWS.filter(r=>{ if(sel.size && !r.sources.some(s=>se
     '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.company)+'</td><td>'+esc(r.title)+'</td><td>'+esc(r.email)+'</td><td>'+
     (r.linkedin?'<a href="'+esc(r.linkedin)+'" target="_blank" rel="noopener">主页</a>':'')+'</td><td>'+
     r.sources.map(s=>'<span class="tag">'+esc(s)+'</span>').join('')+'</td></tr>').join('');}
-async function load(token){
-  const main=parseCSV(await fetchCSV('data/contacts_full.csv',token));
-  const src=parseCSV(await fetchCSV('data/contact_sources.csv',token));
-  const smap={}; src.slice(1).forEach(r=>{ if(r[0]) (smap[r[0].toLowerCase()]=smap[r[0].toLowerCase()]||[]).push(r[1]); });
-  const head=main[0].map(h=>h.trim().toLowerCase());
-  const ix={email:head.indexOf('email'),name:head.indexOf('name'),company:head.indexOf('company'),
-            title:head.indexOf('title'),linkedin:head.indexOf('linkedin')};
-  ROWS=main.slice(1).filter(r=>r[ix.email]).map(r=>({name:r[ix.name]||'',company:r[ix.company]||'',
-    title:r[ix.title]||'',email:r[ix.email]||'',linkedin:r[ix.linkedin]||'',
-    sources:smap[(r[ix.email]||'').toLowerCase()]||[]}));
-  SOURCES=[...new Set(ROWS.flatMap(r=>r.sources))].sort();
-  const chips=document.getElementById('chips'); chips.innerHTML='';
-  SOURCES.forEach(s=>{const b=document.createElement('button');b.className='chip';b.textContent=s;
+function show(data){ ROWS=data.rows; const chips=document.getElementById('chips'); chips.innerHTML='';
+  data.sources.forEach(s=>{const b=document.createElement('button');b.className='chip';b.textContent=s;
     b.onclick=()=>{sel.has(s)?sel.delete(s):sel.add(s);b.classList.toggle('on');page=0;render();};chips.appendChild(b);});
   document.getElementById('gate').style.display='none';
   document.getElementById('app').style.display='block'; render();}
+async function tryOpen(pw){ const data = await unlock(pw); localStorage.setItem('contacts_pw', pw); show(data); }
+document.getElementById('open').onclick=async()=>{
+  const pw=document.getElementById('pw').value; document.getElementById('gerr').textContent='';
+  try{ await tryOpen(pw); }catch(e){ document.getElementById('gerr').textContent='密码不对，解不开。'; }};
+document.getElementById('pw').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('open').click(); });
 document.getElementById('q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();page=0;render();});
 document.getElementById('prev').onclick=()=>{if(page>0){page--;render();}};
 document.getElementById('next').onclick=()=>{page++;render();};
-document.getElementById('wipe').onclick=()=>{localStorage.removeItem('contacts_key');location.reload();};
-document.getElementById('open').onclick=async()=>{
-  const token=document.getElementById('key').value.trim();
-  document.getElementById('gerr').textContent='';
-  try{ await load(token); localStorage.setItem('contacts_key',token); }
-  catch(e){ document.getElementById('gerr').textContent='钥匙不对或没有权限，取不到数据。（'+e.message+'）'; }};
-(async()=>{ const saved=localStorage.getItem('contacts_key'); if(saved){ try{ await load(saved); }catch(e){} } })();
+document.getElementById('wipe').onclick=()=>{localStorage.removeItem('contacts_pw');location.reload();};
+(async()=>{ const saved=localStorage.getItem('contacts_pw'); if(saved){ try{ await tryOpen(saved); }catch(e){ localStorage.removeItem('contacts_pw'); } } })();
 </script></body></html>
