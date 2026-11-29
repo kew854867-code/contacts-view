@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>联系人总库</title>
+<style>
+:root{color-scheme:light dark}
+body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;padding:16px;background:#f6f6f4;color:#1a1a1a}
+@media (prefers-color-scheme:dark){body{background:#161616;color:#eee}}
+h1{font-size:20px;margin:0 0 4px}
+.sub{opacity:.65;font-size:13px;margin-bottom:12px}
+input[type=text],input[type=password]{width:100%;box-sizing:border-box;padding:10px 12px;font-size:15px;border:1px solid #9996;border-radius:10px;background:transparent;color:inherit}
+.chips{margin:10px 0;display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid #9998;border-radius:999px;padding:4px 10px;font-size:12.5px;cursor:pointer;background:transparent;color:inherit}
+.chip.on{background:#2563eb;color:#fff;border-color:#2563eb}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:7px 8px;border-bottom:1px solid #9994;text-align:left;vertical-align:top}
+.tag{display:inline-block;border:1px solid #9997;border-radius:6px;padding:0 5px;margin:1px 2px 1px 0;font-size:11.5px;opacity:.85}
+a{color:#2563eb}
+.pager{display:flex;gap:8px;align-items:center;margin:12px 0}
+button{padding:6px 14px;border-radius:8px;border:1px solid #9998;background:transparent;color:inherit;cursor:pointer}
+#gate{max-width:520px;margin:8vh auto 0}
+.err{color:#d33;font-size:13.5px;margin-top:8px}
+</style></head><body>
+<div id="gate">
+  <h1>联系人总库</h1>
+  <div class="sub">数据存放在私有仓库里，输入访问钥匙才能打开。钥匙只保存在你这台设备的浏览器里。</div>
+  <input type="password" id="key" placeholder="粘贴访问钥匙 (GitHub token)">
+  <div style="height:10px"></div>
+  <button id="open" style="width:100%;padding:10px">打开</button>
+  <div class="err" id="gerr"></div>
+</div>
+<div id="app" style="display:none">
+  <h1>联系人总库</h1>
+  <div class="sub" id="count"></div>
+  <input type="text" id="q" placeholder="搜姓名 / 公司 / 职位 / 邮箱">
+  <div class="chips" id="chips"></div>
+  <table><thead><tr><th>姓名</th><th>公司</th><th>职位</th><th>邮箱</th><th>LinkedIn</th><th>来源</th></tr></thead><tbody id="tb"></tbody></table>
+  <div class="pager"><button id="prev">上一页</button><span id="pg"></span><button id="next">下一页</button>
+  <span style="flex:1"></span><button id="wipe">清除本机钥匙</button></div>
+</div>
+<script>
+const OWNER='kew854867-code', REPO='contacts-db';
+function parseCSV(t){const rows=[];let r=[],c='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];
+  if(q){if(ch=='"'){if(t[i+1]=='"'){c+='"';i++;}else q=false;}else c+=ch;}
+  else if(ch=='"')q=true; else if(ch==','){r.push(c);c='';}
+  else if(ch=='\n'){r.push(c);rows.push(r);r=[];c='';} else if(ch!='\r')c+=ch;}
+  if(c||r.length){r.push(c);rows.push(r);} return rows;}
+async function fetchCSV(path, token){
+  const res = await fetch('https://api.github.com/repos/'+OWNER+'/'+REPO+'/contents/'+path,
+    {headers:{'Authorization':'Bearer '+token,'Accept':'application/vnd.github.raw+json'}});
+  if(!res.ok) throw new Error('HTTP '+res.status);
+  return res.text();}
+let ROWS=[], SOURCES=[], sel=new Set(), q='', page=0; const PAGE=50;
+function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function render(){ const f=ROWS.filter(r=>{ if(sel.size && !r.sources.some(s=>sel.has(s)))return false;
+    if(!q)return true; return (r.name+' '+r.company+' '+r.title+' '+r.email).toLowerCase().includes(q); });
+  const pages=Math.max(1,Math.ceil(f.length/PAGE)); if(page>=pages)page=pages-1;
+  document.getElementById('count').textContent='筛选出 '+f.length+' 人 · 全库 '+ROWS.length+' 人';
+  document.getElementById('pg').textContent='第 '+(page+1)+' / '+pages+' 页';
+  document.getElementById('tb').innerHTML=f.slice(page*PAGE,page*PAGE+PAGE).map(r=>
+    '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.company)+'</td><td>'+esc(r.title)+'</td><td>'+esc(r.email)+'</td><td>'+
+    (r.linkedin?'<a href="'+esc(r.linkedin)+'" target="_blank" rel="noopener">主页</a>':'')+'</td><td>'+
+    r.sources.map(s=>'<span class="tag">'+esc(s)+'</span>').join('')+'</td></tr>').join('');}
+async function load(token){
+  const main=parseCSV(await fetchCSV('data/contacts_full.csv',token));
+  const src=parseCSV(await fetchCSV('data/contact_sources.csv',token));
+  const smap={}; src.slice(1).forEach(r=>{ if(r[0]) (smap[r[0].toLowerCase()]=smap[r[0].toLowerCase()]||[]).push(r[1]); });
+  const head=main[0].map(h=>h.trim().toLowerCase());
+  const ix={email:head.indexOf('email'),name:head.indexOf('name'),company:head.indexOf('company'),
+            title:head.indexOf('title'),linkedin:head.indexOf('linkedin')};
+  ROWS=main.slice(1).filter(r=>r[ix.email]).map(r=>({name:r[ix.name]||'',company:r[ix.company]||'',
+    title:r[ix.title]||'',email:r[ix.email]||'',linkedin:r[ix.linkedin]||'',
+    sources:smap[(r[ix.email]||'').toLowerCase()]||[]}));
+  SOURCES=[...new Set(ROWS.flatMap(r=>r.sources))].sort();
+  const chips=document.getElementById('chips'); chips.innerHTML='';
+  SOURCES.forEach(s=>{const b=document.createElement('button');b.className='chip';b.textContent=s;
+    b.onclick=()=>{sel.has(s)?sel.delete(s):sel.add(s);b.classList.toggle('on');page=0;render();};chips.appendChild(b);});
+  document.getElementById('gate').style.display='none';
+  document.getElementById('app').style.display='block'; render();}
+document.getElementById('q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();page=0;render();});
+document.getElementById('prev').onclick=()=>{if(page>0){page--;render();}};
+document.getElementById('next').onclick=()=>{page++;render();};
+document.getElementById('wipe').onclick=()=>{localStorage.removeItem('contacts_key');location.reload();};
+document.getElementById('open').onclick=async()=>{
+  const token=document.getElementById('key').value.trim();
+  document.getElementById('gerr').textContent='';
+  try{ await load(token); localStorage.setItem('contacts_key',token); }
+  catch(e){ document.getElementById('gerr').textContent='钥匙不对或没有权限，取不到数据。（'+e.message+'）'; }};
+(async()=>{ const saved=localStorage.getItem('contacts_key'); if(saved){ try{ await load(saved); }catch(e){} } })();
+</script></body></html>
