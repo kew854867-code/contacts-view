@@ -8,12 +8,14 @@ body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-se
 h1{font-size:20px;margin:0 0 4px}
 .sub{opacity:.65;font-size:13px;margin-bottom:12px}
 input[type=text],input[type=password]{width:100%;box-sizing:border-box;padding:10px 12px;font-size:15px;border:1px solid #9996;border-radius:10px;background:transparent;color:inherit}
-.chips{margin:10px 0;display:flex;flex-wrap:wrap;gap:6px}
+.chips{margin:6px 0 10px;display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid #9998;border-radius:999px;padding:4px 10px;font-size:12.5px;cursor:pointer;background:transparent;color:inherit}
 .chip.on{background:#2563eb;color:#fff;border-color:#2563eb}
+.flabel{font-size:12.5px;opacity:.6;margin:10px 0 0}
 table{width:100%;border-collapse:collapse;font-size:13.5px}
 th,td{padding:7px 8px;border-bottom:1px solid #9994;text-align:left;vertical-align:top}
 .tag{display:inline-block;border:1px solid #9997;border-radius:6px;padding:0 5px;margin:1px 2px 1px 0;font-size:11.5px;opacity:.85}
+.tag.warn{border-color:#d33;color:#d33;opacity:1}
 a{color:#2563eb}
 .pager{display:flex;gap:8px;align-items:center;margin:12px 0}
 button{padding:6px 14px;border-radius:8px;border:1px solid #9998;background:transparent;color:inherit;cursor:pointer}
@@ -31,17 +33,25 @@ button{padding:6px 14px;border-radius:8px;border:1px solid #9998;background:tran
 <div id="app" style="display:none">
   <h1>联系人总库</h1>
   <div class="sub" id="count"></div>
-  <input type="text" id="q" placeholder="搜姓名 / 公司 / 职位 / 邮箱">
-  <div class="sub" style="margin:10px 0 4px">分类（点选筛选）</div>
-  <div class="chips" id="segchips" style="margin-top:0"></div>
-  <button id="srcToggle" style="margin:4px 0">来源名单 ▾</button>
+  <input type="text" id="q" placeholder="搜姓名 / 公司 / 职位 / 邮箱 / 城市">
+  <div class="flabel">行业分类（每人只归一类，加总 = 全库总数）</div><div class="chips" id="segchips"></div>
+  <div class="flabel">重磅演讲嘉宾</div><div class="chips" id="spkchips"></div>
+  <div class="flabel">区域</div><div class="chips" id="areachips"></div>
+  <div class="flabel">CES 专项</div><div class="chips" id="ceschips"></div>
+  <div class="flabel">职位级别</div><div class="chips" id="lvlchips"></div>
+  <div class="flabel">历史关系</div><div class="chips" id="relchips"></div>
+  <div class="flabel">联系方式完整度</div><div class="chips" id="compchips"></div>
+  <div class="flabel">状态（CES / 邮件许可）</div><div class="chips" id="statchips"></div>
+  <button id="srcToggle" style="margin:4px 0">来源大类 ▾</button>
   <div class="chips" id="chips" style="display:none"></div>
-  <table><thead><tr><th>姓名</th><th>公司</th><th>职位</th><th>邮箱</th><th>LinkedIn</th><th>来源</th></tr></thead><tbody id="tb"></tbody></table>
+  <table><thead><tr><th>姓名</th><th>公司</th><th>职位</th><th>邮箱</th><th>LinkedIn</th><th>标签</th></tr></thead><tbody id="tb"></tbody></table>
   <div class="pager"><button id="prev">上一页</button><span id="pg"></span><button id="next">下一页</button>
+  <button id="export">导出当前筛选 CSV</button>
   <span style="flex:1"></span><button id="wipe">清除本机密码</button></div>
 </div>
 <script>
-let ROWS=[], sel=new Set(), segSel=new Set(), q='', page=0; const PAGE=50;
+let ROWS=[], q='', page=0; const PAGE=50;
+const F={seg:new Set(),grp:new Set(),ces:new Set(),lvl:new Set(),rel:new Set(),comp:new Set(),stat:new Set(),area:new Set(),spk:new Set()};
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 async function unlock(pw){
@@ -54,25 +64,45 @@ async function unlock(pw){
   let buf = pt;
   if(enc.gz){ buf = await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }
   return JSON.parse(new TextDecoder().decode(buf)); }
-function render(){ const f=ROWS.filter(r=>{ if(sel.size && !r.sources.some(s=>sel.has(s)))return false;
-    if(segSel.size && !r.segs.some(s=>segSel.has(s)))return false;
-    if(!q)return true; return (r.name+' '+r.company+' '+r.title+' '+r.email+' '+(r.location||'')).toLowerCase().includes(q); });
-  const pages=Math.max(1,Math.ceil(f.length/PAGE)); if(page>=pages)page=pages-1;
-  document.getElementById('count').textContent='筛选出 '+f.length+' 人 · 全库 '+ROWS.length+' 人';
+function statOf(r){ const s=[]; if(r.cesst==='已联系')s.push('CES已联系'); if(r.cesst==='已有资源')s.push('CES已有资源');
+  if(r.perm==='禁止联系')s.push('禁止联系'); if(r.perm==='已退信')s.push('已退信'); return s; }
+function filtered(){ return ROWS.filter(r=>{
+  if(F.seg.size && !r.segs.some(s=>F.seg.has(s)))return false;
+  if(F.grp.size && !r.sgroups.some(s=>F.grp.has(s)))return false;
+  if(F.ces.size && !r.ces.some(s=>F.ces.has(s)))return false;
+  if(F.lvl.size && !F.lvl.has(r.lvl))return false;
+  if(F.rel.size && !r.rel.some(s=>F.rel.has(s)))return false;
+  if(F.comp.size && !F.comp.has(r.comp))return false;
+  if(F.stat.size && !statOf(r).some(s=>F.stat.has(s)))return false;
+  if(F.area.size && !F.area.has(r.area))return false;
+  if(F.spk.size && !r.sgroups.includes('AIRA'))return false;
+  if(!q)return true; return (r.name+' '+r.company+' '+r.title+' '+r.email+' '+(r.location||'')).toLowerCase().includes(q); }); }
+function render(){ const f=filtered();
+  const pages=Math.max(1,Math.ceil(f.length/PAGE)); if(page>=pages)page=pages-1; if(page<0)page=0;
+  document.getElementById('count').textContent='筛选出 '+f.length+' 人 · 全库 '+ROWS.length+' 人（默认按重要程度排序）';
   document.getElementById('pg').textContent='第 '+(page+1)+' / '+pages+' 页';
   document.getElementById('tb').innerHTML=f.slice(page*PAGE,page*PAGE+PAGE).map(r=>
     '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.company)+'</td><td>'+esc(r.title)+'</td><td>'+esc(r.email)+'</td><td>'+
     (r.linkedin?'<a href="'+esc(r.linkedin)+'" target="_blank" rel="noopener">主页</a>':'')+'</td><td>'+
-    r.sources.map(s=>'<span class="tag">'+esc(s)+'</span>').join('')+
+    r.sgroups.map(s=>'<span class="tag">'+esc(s)+'</span>').join('')+
+    (r.cesst?'<span class="tag'+(r.cesst==='禁止联系'?' warn':'')+'">CES·'+esc(r.cesst)+'</span>':'')+
+    (r.perm==='已退信'?'<span class="tag warn">已退信</span>':'')+
+    r.ces.map(s=>'<span class="tag">'+esc(s)+'</span>').join('')+
     (r.area?'<span class="tag">'+esc(r.area)+'</span>':'')+(r.location?'<span class="tag">'+esc(r.location)+'</span>':'')+'</td></tr>').join('');}
+function chipRow(elId, items, set, countFn){ const el=document.getElementById(elId); el.innerHTML='';
+  items.forEach(s=>{ const n=countFn?countFn(s):null;
+    const b=document.createElement('button'); b.className='chip'; b.textContent = n===null? s : s+' · '+n;
+    b.onclick=()=>{ set.has(s)?set.delete(s):set.add(s); b.classList.toggle('on'); page=0; render(); }; el.appendChild(b); }); }
 function show(data){ ROWS=data.rows;
-  const sc=document.getElementById('segchips'); sc.innerHTML='';
-  data.segs.forEach(s=>{const n=data.rows.filter(r=>r.segs.includes(s)).length;
-    const b=document.createElement('button');b.className='chip';b.textContent=s+' · '+n;
-    b.onclick=()=>{segSel.has(s)?segSel.delete(s):segSel.add(s);b.classList.toggle('on');page=0;render();};sc.appendChild(b);});
-  const chips=document.getElementById('chips'); chips.innerHTML='';
-  data.sources.forEach(s=>{const b=document.createElement('button');b.className='chip';b.textContent=s;
-    b.onclick=()=>{sel.has(s)?sel.delete(s):sel.add(s);b.classList.toggle('on');page=0;render();};chips.appendChild(b);});
+  chipRow('segchips', data.segs, F.seg, s=>ROWS.filter(r=>r.segs.includes(s)).length);
+  chipRow('spkchips', ['演讲嘉宾库'], F.spk, s=>ROWS.filter(r=>r.sgroups.includes('AIRA')).length);
+  chipRow('areachips', data.areas||[], F.area, s=>ROWS.filter(r=>r.area===s).length);
+  chipRow('ceschips', data.ceslist, F.ces, s=>ROWS.filter(r=>r.ces.includes(s)).length);
+  chipRow('lvlchips', data.lvls, F.lvl, s=>ROWS.filter(r=>r.lvl===s).length);
+  chipRow('relchips', data.rels, F.rel, s=>ROWS.filter(r=>r.rel.includes(s)).length);
+  chipRow('compchips', data.comps, F.comp, s=>ROWS.filter(r=>r.comp===s).length);
+  chipRow('statchips', data.stats, F.stat, s=>ROWS.filter(r=>statOf(r).includes(s)).length);
+  chipRow('chips', data.groups, F.grp, s=>ROWS.filter(r=>r.sgroups.includes(s)).length);
   document.getElementById('gate').style.display='none';
   document.getElementById('app').style.display='block'; render();}
 async function tryOpen(pw){ const data = await unlock(pw); localStorage.setItem('contacts_pw', pw); show(data); }
@@ -82,10 +112,16 @@ document.getElementById('open').onclick=async()=>{
 document.getElementById('pw').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('open').click(); });
 document.getElementById('srcToggle').onclick=()=>{ const el=document.getElementById('chips');
   const open = el.style.display!='none'; el.style.display = open?'none':'flex';
-  document.getElementById('srcToggle').textContent = open?'来源名单 ▾':'来源名单 ▴'; };
+  document.getElementById('srcToggle').textContent = open?'来源大类 ▾':'来源大类 ▴'; };
 document.getElementById('q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();page=0;render();});
 document.getElementById('prev').onclick=()=>{if(page>0){page--;render();}};
 document.getElementById('next').onclick=()=>{page++;render();};
+document.getElementById('export').onclick=()=>{ const f=filtered();
+  const cell=v=>'"'+(v||'').replace(/"/g,'""')+'"';
+  const lines=[['姓名','公司','职位','邮箱','LinkedIn','城市','区域','行业','级别','历史关系','完整度','CES状态','CES专项','来源'].join(',')];
+  f.forEach(r=>lines.push([r.name,r.company,r.title,r.email,r.linkedin,r.location,r.area,r.sector,r.lvl,r.rel.join(' / '),r.comp,r.cesst,r.ces.join(' / '),r.sgroups.join(' / ')].map(cell).join(',')));
+  const blob=new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='contacts-filtered.csv'; a.click(); URL.revokeObjectURL(a.href); };
 document.getElementById('wipe').onclick=()=>{localStorage.removeItem('contacts_pw');location.reload();};
 (async()=>{ const saved=localStorage.getItem('contacts_pw'); if(saved){ try{ await tryOpen(saved); }catch(e){ localStorage.removeItem('contacts_pw'); } } })();
 </script></body></html>
