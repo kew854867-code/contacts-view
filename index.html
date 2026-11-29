@@ -51,17 +51,20 @@ async function unlock(pw){
     {name:'PBKDF2', salt:b64(enc.salt), iterations:enc.iter, hash:'SHA-256'},
     km, {name:'AES-GCM', length:256}, false, ['decrypt']);
   const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:b64(enc.iv)}, key, b64(enc.ct));
-  return JSON.parse(new TextDecoder().decode(pt)); }
+  let buf = pt;
+  if(enc.gz){ buf = await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }
+  return JSON.parse(new TextDecoder().decode(buf)); }
 function render(){ const f=ROWS.filter(r=>{ if(sel.size && !r.sources.some(s=>sel.has(s)))return false;
     if(segSel.size && !r.segs.some(s=>segSel.has(s)))return false;
-    if(!q)return true; return (r.name+' '+r.company+' '+r.title+' '+r.email).toLowerCase().includes(q); });
+    if(!q)return true; return (r.name+' '+r.company+' '+r.title+' '+r.email+' '+(r.location||'')).toLowerCase().includes(q); });
   const pages=Math.max(1,Math.ceil(f.length/PAGE)); if(page>=pages)page=pages-1;
   document.getElementById('count').textContent='筛选出 '+f.length+' 人 · 全库 '+ROWS.length+' 人';
   document.getElementById('pg').textContent='第 '+(page+1)+' / '+pages+' 页';
   document.getElementById('tb').innerHTML=f.slice(page*PAGE,page*PAGE+PAGE).map(r=>
     '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.company)+'</td><td>'+esc(r.title)+'</td><td>'+esc(r.email)+'</td><td>'+
     (r.linkedin?'<a href="'+esc(r.linkedin)+'" target="_blank" rel="noopener">主页</a>':'')+'</td><td>'+
-    r.sources.map(s=>'<span class="tag">'+esc(s)+'</span>').join('')+'</td></tr>').join('');}
+    r.sources.map(s=>'<span class="tag">'+esc(s)+'</span>').join('')+
+    (r.area?'<span class="tag">'+esc(r.area)+'</span>':'')+(r.location?'<span class="tag">'+esc(r.location)+'</span>':'')+'</td></tr>').join('');}
 function show(data){ ROWS=data.rows;
   const sc=document.getElementById('segchips'); sc.innerHTML='';
   data.segs.forEach(s=>{const n=data.rows.filter(r=>r.segs.includes(s)).length;
