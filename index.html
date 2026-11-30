@@ -62,8 +62,6 @@ button{padding:6px 14px;border-radius:8px;border:1px solid #9998;background:tran
   <div class="flabel">历史关系</div><div class="chips" id="relchips"></div>
   <div class="flabel">联系方式完整度</div><div class="chips" id="compchips"></div>
   <div class="flabel">状态（CES / 邮件许可）</div><div class="chips" id="statchips"></div>
-  <button id="srcToggle" style="margin:4px 0">来源大类 ▾</button>
-  <div class="chips" id="chips" style="display:none"></div>
   </div>
   <table><thead><tr><th>姓名</th><th>公司</th><th>职位</th><th>邮箱</th><th>LinkedIn</th><th>标签</th></tr></thead><tbody id="tb"></tbody></table>
   <div class="pager"><button id="prev">上一页</button><span id="pg"></span><button id="next">下一页</button>
@@ -120,11 +118,12 @@ function attachAnnotations(data, extra){
   return {hits,history,intros,fills};
 }
 function historyDetail(r){
-  const a=r._annotation;if(!a||!(a[1]||a[2]||a[5]))return '';
-  const raw=a[1]?'原备注：'+esc(a[1]):'原备注未提供往来明细';
+  const src=r.sources&&r.sources.length?'来源：'+esc(r.sources.join('；')):'';
+  const a=r._annotation;if(!a||!(a[1]||a[2]||a[5]))return src?'<details class="ann-detail"><summary>备注</summary><div>'+src+'</div></details>':'';
+  const raw=a[1]?'往来：'+esc(a[1]):'';
   const review=a[5]?'复核：'+esc(a[5]):'';
   const counts=(a[3]!==''||a[4]!=='')?'复核计数：我方 '+esc(a[3]||'—')+' 封 · 对方 '+esc(a[4]||'—')+' 封':'';
-  return '<details class="ann-detail"><summary>往来备注</summary><div>'+[raw,review,counts,a[2]?'审核说明：'+esc(a[2]):''].filter(Boolean).join('</div><div>')+'</div></details>';
+  return '<details class="ann-detail"><summary>备注</summary><div>'+[src,raw,review,counts,a[2]?'审核说明：'+esc(a[2]):''].filter(Boolean).join('</div><div>')+'</div></details>';
 }
 function personCompanyDetail(r){
   const a=r._annotation;if(!a||!a[6])return '';
@@ -176,7 +175,8 @@ function matchG(r,g){ const S=F[g]; if(!S.size) return true;
     case 'spk': return spkOf(r).some(s=>S.has(s));
     case 'grd': return S.has(r.grade);
   } return true; }
-function matchQ(r){ if(!q) return true; return (r.name+' '+r.company+' '+r.title+' '+r.email+' '+(r.location||'')).toLowerCase().includes(q); }
+const REL_SHOW=['邮件双向往来','LinkedIn一度好友'];
+function matchQ(r){ if(!q) return true; return (r.name+' '+r.company+' '+r.title+' '+r.email+' '+(r.wechat||'')+' '+(r.location||'')+' '+r.sources.join(' ')).toLowerCase().includes(q); }
 function passExcept(r,except){ for(const g in F){ if(g!==except && !matchG(r,g)) return false; } return matchQ(r); }
 function filtered(){ return ROWS.filter(r=>passExcept(r,null)); }
 function valuesOf(r,g){ switch(g){
@@ -210,10 +210,9 @@ function render(){ const f=filtered();
   document.getElementById('pg').textContent='第 '+(page+1)+' / '+pages+' 页';
   renderBar(f.length);
   document.getElementById('tb').innerHTML=f.slice(page*PAGE,page*PAGE+PAGE).map(r=>
-    '<tr><td>'+esc(r.name)+historyDetail(r)+'</td><td>'+esc(r.company)+personCompanyDetail(r)+'</td><td>'+esc(r.title)+'</td><td>'+esc(r.email)+'</td><td>'+
+    '<tr><td>'+esc(r.name)+historyDetail(r)+'</td><td>'+esc(r.company)+personCompanyDetail(r)+'</td><td>'+esc(r.title)+'</td><td>'+(r.email?esc(r.email):(r.wechat?'微信：'+esc(r.wechat):''))+'</td><td>'+
     (r.linkedin?'<a href="'+esc(r.linkedin)+'" target="_blank" rel="noopener">主页</a>':'')+'</td><td>'+
     (r.grade?'<span class="tag'+(r.grade==='S'?' warn':'')+'">等级 '+esc(r.grade)+'</span>':'')+
-    r.sgroups.map(s=>'<span class="tag">'+esc(s)+'</span>').join('')+
     (r.cesst?'<span class="tag'+(r.cesst==='禁止联系'?' warn':'')+'">CES·'+esc(r.cesst)+'</span>':'')+
     (r.perm==='已退信'?'<span class="tag warn">已退信</span>':'')+
     r.ces.map(s=>'<span class="tag">'+esc(s)+'</span>').join('')+
@@ -229,10 +228,9 @@ function show(data){ ROWS=data.rows; { const nc=(data.meta&&data.meta.companies)
   chipRow('areachips', data.areas||[], 'area');
   chipRow('ceschips', data.ceslist, 'ces');
   chipRow('lvlchips', data.lvls, 'lvl');
-  chipRow('relchips', data.rels, 'rel');
+  chipRow('relchips', REL_SHOW.filter(x=>data.rels.includes(x)), 'rel');
   chipRow('compchips', data.comps, 'comp');
   chipRow('statchips', data.stats, 'stat');
-  chipRow('chips', data.groups, 'grp');
   document.getElementById('gate').style.display='none';
   document.getElementById('app').style.display='block'; render();}
 async function tryOpen(pw){
@@ -246,9 +244,6 @@ document.getElementById('open').onclick=async()=>{
   const pw=document.getElementById('pw').value; document.getElementById('gerr').textContent='';
   try{ await tryOpen(pw); }catch(e){ document.getElementById('gerr').textContent='密码不对，解不开。'; }};
 document.getElementById('pw').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('open').click(); });
-document.getElementById('srcToggle').onclick=()=>{ const el=document.getElementById('chips');
-  const open = el.style.display!='none'; el.style.display = open?'none':'flex';
-  document.getElementById('srcToggle').textContent = open?'来源大类 ▾':'来源大类 ▴'; };
 document.getElementById('q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();page=0;render();});
 document.getElementById('prev').onclick=()=>{if(page>0){page--;render();}};
 document.getElementById('next').onclick=()=>{page++;render();};
