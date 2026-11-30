@@ -28,6 +28,8 @@ a{color:#2563eb}
 button{padding:6px 14px;border-radius:8px;border:1px solid #9998;background:transparent;color:inherit;cursor:pointer}
 #gate{max-width:520px;margin:8vh auto 0}
 .err{color:#d33;font-size:13.5px;margin-top:8px}
+.ann-detail{margin:4px 0;font-size:12px;line-height:1.5;overflow-wrap:anywhere;max-width:32em}.ann-detail summary{cursor:pointer;color:#2563eb}.ann-detail div{margin:3px 0}.ann-source{opacity:.65}
+@media(max-width:600px){.ann-detail summary{white-space:nowrap}.ann-detail[open]{min-width:11rem;max-width:18rem}}
 </style></head><body>
 <div id="gate">
   <h1>联系人总库</h1>
@@ -41,6 +43,7 @@ button{padding:6px 14px;border-radius:8px;border:1px solid #9998;background:tran
   <h1>联系人总库</h1>
   <div class="sub" id="count"></div>
   <div class="sub" style="margin:2px 0 0" id="totals"></div>
+  <div class="sub" id="annstatus" style="margin:4px 0 0" role="status"></div>
   <div style="display:flex;gap:8px;margin:10px 0 2px">
     <button id="tabPeople" class="tab on">联系人</button>
     <button id="tabComp" class="tab">企业库</button>
@@ -94,6 +97,70 @@ async function unlock(pw){
   let buf = pt;
   if(enc.gz){ buf = await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }
   return JSON.parse(new TextDecoder().decode(buf)); }
+
+let ANNOTATIONS=null;
+const normAnn=s=>String(s||'').trim().toLowerCase();
+const unknownAnn=s=>!String(s||'').trim()||String(s).trim()==='未分类';
+function attachAnnotations(data, extra){
+  if(!extra||extra.v!==1||!Array.isArray(extra.a)||!Array.isArray(extra.p)||!Array.isArray(extra.c))throw Error('备注数据格式错误');
+  const map=new Map(extra.a.map(a=>[normAnn(a[0]),a]));
+  if(map.size!==extra.a.length||extra.a.some(a=>a.length!==11||!normAnn(a[0])))throw Error('备注数据记录异常');
+  let hits=0, history=0, intros=0, fills=0;
+  for(const r of data.rows){
+    const a=map.get(normAnn(r.email));if(!a)continue;
+    r._annotation=a;hits++;
+    if(a[1]||a[2]||a[5])history++;
+    if(a[6])intros++;
+    if(a[9]&&unknownAnn(r.sector)&&(!r.segs||r.segs.every(s=>unknownAnn(s)||['其他','其他行业','未分类/其他'].includes(s)))){
+      r.sector=a[9];r.segs=[a[9]];fills++;
+    }
+  }
+  data.segs=[...new Set([...(data.segs||[]),...data.rows.flatMap(r=>r.segs||[])])];
+  ANNOTATIONS=extra;
+  return {hits,history,intros,fills};
+}
+function historyDetail(r){
+  const a=r._annotation;if(!a||!(a[1]||a[2]||a[5]))return '';
+  const raw=a[1]?'原备注：'+esc(a[1]):'原备注未提供往来明细';
+  const review=a[5]?'复核：'+esc(a[5]):'';
+  const counts=(a[3]!==''||a[4]!=='')?'复核计数：我方 '+esc(a[3]||'—')+' 封 · 对方 '+esc(a[4]||'—')+' 封':'';
+  return '<details class="ann-detail"><summary>往来备注</summary><div>'+[raw,review,counts,a[2]?'审核说明：'+esc(a[2]):''].filter(Boolean).join('</div><div>')+'</div></details>';
+}
+function personCompanyDetail(r){
+  const a=r._annotation;if(!a||!a[6])return '';
+  return '<details class="ann-detail"><summary>公司简介</summary><div>'+esc(a[6])+'</div>'+(a[7]?'<div>总部：'+esc(a[7])+'</div>':'')+'</details>';
+}
+function websiteHost(s){
+  const m=String(s||'').trim().toLowerCase().match(/^(?:https?:\/\/)?(?:www\.)?([^\s\/:?#]+)(?:[\/:?#]|$)/);
+  return m?m[1]:'';
+}
+function attachCompanyAnnotations(co, extra){
+  if(!extra)return {profiles:0,fills:0};
+  const names=new Map(), rowsByName=new Map(), cats=new Map();
+  for(const p of extra.p){const k=normAnn(p[1]);if(k){if(!names.has(k))names.set(k,[]);names.get(k).push(p);}}
+  for(const r of co.rows){const k=normAnn(r.n);rowsByName.set(k,(rowsByName.get(k)||0)+1);}
+  for(const c of extra.c){const k=normAnn(c[0])+'|'+normAnn(c[1]);if(!cats.has(k))cats.set(k,[]);cats.get(k).push(c);}
+  let profiles=0,fills=0;
+  for(const r of co.rows){
+    const k=normAnn(r.n), candidates=names.get(k)||[], host=websiteHost(r.w);
+    const exact=candidates.filter(p=>host&&websiteHost(p[0])===host);
+    const p=exact.length===1?exact[0]:(!host&&candidates.length===1&&rowsByName.get(k)===1?candidates[0]:null);
+    if(p&&p[2]){r._companyProfile=[p[2],p[3],p[4],host?'公司名及域名匹配':'公司名匹配，域名未核对'];profiles++;}
+    const cs=cats.get(k+'|'+normAnn(r.c))||[];
+    if(unknownAnn(r.i)&&cs.length&&new Set(cs.map(c=>c[2])).size===1){r.i=cs[0][2];r._industryEvidence=cs[0][3];fills++;}
+  }
+  if(fills){
+    const cnt=new Map();for(const r of co.rows)cnt.set(r.i||'',(cnt.get(r.i||'')||0)+1);
+    const ordered=[...new Set([...(co.facets.industries||[]).map(a=>a[0]),...cnt.keys()])];
+    co.facets.industries=ordered.filter(k=>cnt.has(k)).map(k=>[k,cnt.get(k)]);
+  }
+  return {profiles,fills};
+}
+function companyProfileDetail(r){
+  const p=r._companyProfile;if(!p)return '';
+  return '<details class="ann-detail"><summary>公司简介</summary><div>'+esc(p[0])+'</div>'+(p[1]?'<div>总部：'+esc(p[1])+'</div>':'')+(p[2]?'<div>行业：'+esc(p[2])+'</div>':'')+'<div class="ann-source">'+esc(p[3])+'</div></details>';
+}
+
 function statOf(r){ const s=[]; if(r.cesst==='已联系')s.push('CES已联系'); if(r.cesst==='已有资源')s.push('CES已有资源');
   if(r.perm==='禁止联系')s.push('禁止联系'); if(r.perm==='已退信')s.push('已退信'); return s; }
 function matchG(r,g){ const S=F[g]; if(!S.size) return true;
@@ -140,7 +207,7 @@ function render(){ const f=filtered();
   document.getElementById('pg').textContent='第 '+(page+1)+' / '+pages+' 页';
   renderBar(f.length);
   document.getElementById('tb').innerHTML=f.slice(page*PAGE,page*PAGE+PAGE).map(r=>
-    '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.company)+'</td><td>'+esc(r.title)+'</td><td>'+esc(r.email)+'</td><td>'+
+    '<tr><td>'+esc(r.name)+historyDetail(r)+'</td><td>'+esc(r.company)+personCompanyDetail(r)+'</td><td>'+esc(r.title)+'</td><td>'+esc(r.email)+'</td><td>'+
     (r.linkedin?'<a href="'+esc(r.linkedin)+'" target="_blank" rel="noopener">主页</a>':'')+'</td><td>'+
     (r.grade?'<span class="tag'+(r.grade==='S'?' warn':'')+'">等级 '+esc(r.grade)+'</span>':'')+
     r.sgroups.map(s=>'<span class="tag">'+esc(s)+'</span>').join('')+
@@ -165,7 +232,13 @@ function show(data){ ROWS=data.rows; { const nc=(data.meta&&data.meta.companies)
   chipRow('chips', data.groups, 'grp');
   document.getElementById('gate').style.display='none';
   document.getElementById('app').style.display='block'; render();}
-async function tryOpen(pw){ const data = await unlock(pw); localStorage.setItem('contacts_pw', pw); show(data); }
+async function tryOpen(pw){
+  const data=await unlock(pw);let stats=null;
+  try{stats=attachAnnotations(data,await unlockFile('annotations.enc.json',pw));}
+  catch(e){ANNOTATIONS=null;}
+  localStorage.setItem('contacts_pw',pw);show(data);
+  document.getElementById('annstatus').textContent=stats?'已加载往来备注 '+stats.history.toLocaleString()+' 人 · 公司简介 '+stats.intros.toLocaleString()+' 人 · 行业补全 '+stats.fills.toLocaleString()+' 人':'补充备注暂未加载；原有联系人数据不受影响。';
+}
 document.getElementById('open').onclick=async()=>{
   const pw=document.getElementById('pw').value; document.getElementById('gerr').textContent='';
   try{ await tryOpen(pw); }catch(e){ document.getElementById('gerr').textContent='密码不对，解不开。'; }};
@@ -204,7 +277,7 @@ function crender(){ const f=cfiltered(); const pages=Math.max(1,Math.ceil(f.leng
   document.getElementById('ccount').textContent='企业库：共 '+CO.rows.length+' 家，当前筛选 '+f.length+' 家';
   const tb=document.getElementById('ctb'); tb.innerHTML='';
   f.slice(cpage*PAGE,(cpage+1)*PAGE).forEach(r=>{ const tr=document.createElement('tr');
-    tr.innerHTML='<td><b>'+esc(r.n)+'</b></td><td>'+esc(r.c)+(r.ct?' · '+esc(r.ct):'')+'</td><td>'+esc(r.i)+'</td><td>'+esc(r.ro)+'</td><td>'+esc(r.p||'')+'</td><td>'+(r.w?'<a href="'+esc(r.w)+'" target="_blank" rel="noopener">网站</a>':'')+'</td><td>'+(r.k?'<a href="#" class="ppl">'+r.k+' 人</a>':'')+'</td>';
+    tr.innerHTML='<td><b>'+esc(r.n)+'</b>'+companyProfileDetail(r)+'</td><td>'+esc(r.c)+(r.ct?' · '+esc(r.ct):'')+'</td><td>'+esc(r.i)+'</td><td>'+esc(r.ro)+'</td><td>'+esc(r.p||'')+'</td><td>'+(r.w?'<a href="'+esc(r.w)+'" target="_blank" rel="noopener">网站</a>':'')+'</td><td>'+(r.k?'<a href="#" class="ppl">'+r.k+' 人</a>':'')+'</td>';
     const a=tr.querySelector('.ppl'); if(a) a.onclick=(ev)=>{ev.preventDefault(); showPeople(r.n);};
     tb.appendChild(tr); });
   document.getElementById('cpg').textContent='第 '+(cpage+1)+' / '+pages+' 页'; }
@@ -214,7 +287,7 @@ function cchipRow(elId, items, g){ const el=document.getElementById(elId); el.in
     el.appendChild(b); }); }
 async function loadCompanies(){ if(CO){ crender(); return; }
   document.getElementById('ccount').textContent='企业库加载中…（数据较大，请稍等）';
-  try{ CO = await unlockFile('companies.enc.json', localStorage.getItem('contacts_pw'));
+  try{ CO = await unlockFile('companies.enc.json', localStorage.getItem('contacts_pw')); attachCompanyAnnotations(CO,ANNOTATIONS);
     cchipRow('csrcchips', CO.facets.sources||[], 'src'); cchipRow('crochips', CO.facets.roles, 'ro'); cchipRow('cindchips', CO.facets.industries, 'ind'); cchipRow('ccnchips', CO.facets.continents, 'cn');
     crender();
   }catch(e){ document.getElementById('ccount').textContent='企业库加载失败，请刷新页面重试。'; } }
