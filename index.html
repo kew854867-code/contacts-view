@@ -171,10 +171,12 @@ function matchG(r,g){ const S=F[g]; if(!S.size) return true;
     case 'rel': return r.rel.some(s=>S.has(s));
     case 'comp': return S.has(r.comp);
     case 'stat': return statOf(r).some(s=>S.has(s));
-    case 'area': return S.has(r.area);
+    case 'area': { const v=areaVals(r); const eff=new Set([...S].filter(x=>!Object.entries(AREA_SUB).some(([c,par])=>x===par&&S.has(SUBL(c))))); return v.some(x=>eff.has(x)); }
     case 'spk': return spkOf(r).some(s=>S.has(s));
     case 'grd': return S.has(r.grade);
   } return true; }
+const AREA_SUB={'拉斯维加斯':'美国其他地区'}; const SUBL=a=>'　· '+a;
+function areaVals(r){ if(!r.area||r.area==='(空)')return []; const p=AREA_SUB[r.area]; return p?[p,SUBL(r.area)]:[r.area]; }
 const REL_SHOW=['邮件双向往来','LinkedIn一度好友'];
 function matchQ(r){ if(!q) return true; return (r.name+' '+r.company+' '+r.title+' '+r.email+' '+(r.wechat||'')+' '+(r.location||'')+' '+r.sources.join(' ')).toLowerCase().includes(q); }
 function passExcept(r,except){ for(const g in F){ if(g!==except && !matchG(r,g)) return false; } return matchQ(r); }
@@ -182,7 +184,7 @@ function filtered(){ return ROWS.filter(r=>passExcept(r,null)); }
 function valuesOf(r,g){ switch(g){
     case 'seg': return r.segs; case 'grp': return r.sgroups; case 'ces': return r.ces;
     case 'lvl': return [r.lvl]; case 'rel': return r.rel; case 'comp': return [r.comp];
-    case 'stat': return statOf(r); case 'area': return r.area?[r.area]:[]; case 'spk': return spkOf(r); case 'grd': return r.grade?[r.grade]:[]; } return []; }
+    case 'stat': return statOf(r); case 'area': return areaVals(r); case 'spk': return spkOf(r); case 'grd': return r.grade?[r.grade]:[]; } return []; }
 const SPK=['S级（待邀请演讲嘉宾）','历届演讲嘉宾','　· Humanity & AGI 峰会','　· CES 创新与变现峰会'];
 const personKey=r=>String(r.name||r.email).split(/[（(]/)[0].trim().toLowerCase();
 function spkOf(r){ const o=[]; if(r.grade==='S')o.push(SPK[0]); const a=r.rel.includes('AIRA往届讲者'), c=r.rel.includes('CES峰会讲者'); if(a||c)o.push(SPK[1]); if(a)o.push(SPK[2]); if(c)o.push(SPK[3]); return o; }
@@ -225,7 +227,7 @@ function show(data){ ROWS=data.rows; { const nc=(data.meta&&data.meta.companies)
   chipRow('segchips', data.segs, 'seg');
   chipRow('grdchips', data.grades||[], 'grd');
   chipRow('spkchips', SPK, 'spk');
-  chipRow('areachips', data.areas||[], 'area');
+  chipRow('areachips', (data.areas||[]).map(a=>AREA_SUB[a]?SUBL(a):a), 'area');
   chipRow('ceschips', data.ceslist, 'ces');
   chipRow('lvlchips', data.lvls, 'lvl');
   chipRow('relchips', REL_SHOW.filter(x=>data.rels.includes(x)), 'rel');
