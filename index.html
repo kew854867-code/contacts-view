@@ -206,7 +206,8 @@ function renderBar(n){ const parts=[];
     document.getElementById('panel').style.display=panelOpen?'block':'none'; renderBar(filtered().length); }; }
 function clearAll(){ for(const g in F) F[g].clear(); q=''; document.getElementById('q').value='';
   document.querySelectorAll('.chip.on').forEach(b=>b.classList.remove('on')); page=0; render(); }
-function render(){ const f=filtered();
+function syncAreaSub(){ for(const [c,par] of Object.entries(AREA_SUB)){ const v=SUBL(c), show=F.area.has(par); if(!show&&F.area.has(v))F.area.delete(v); document.querySelectorAll('.chip[data-g="area"]').forEach(b=>{ if(b.dataset.v===v){ b.style.display=show?'':'none'; if(!show)b.classList.remove('on'); } }); } }
+function render(){ syncAreaSub(); const f=filtered();
   const pages=Math.max(1,Math.ceil(f.length/PAGE)); if(page>=pages)page=pages-1; if(page<0)page=0;
   document.getElementById('count').textContent='筛选出 '+f.length+' 人 · 全库 '+ROWS.length+' 人（默认按重要程度排序）';
   document.getElementById('pg').textContent='第 '+(page+1)+' / '+pages+' 页';
