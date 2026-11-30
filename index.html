@@ -55,7 +55,7 @@ button{padding:6px 14px;border-radius:8px;border:1px solid #9998;background:tran
   <div class="sub" style="margin:4px 0 0">筛选规则：<b>不同行</b>的条件要<b>同时满足</b>（漏斗式，越选越少）；<b>同一行</b>选多个是<b>累加</b>（满足任意一个即可）。每个选项的数字会随已选条件实时变化。</div>
   <div class="flabel">行业分类（每人只归一类，加总 = 全库总数）</div><div class="chips" id="segchips"></div>
   <div class="flabel">资源等级（S 核心保护 · A 高价值 · B 商务资源 · C 常规推广 · U 待核查 · X 不可用）</div><div class="chips" id="grdchips"></div>
-  <div class="flabel">重磅演讲嘉宾</div><div class="chips" id="spkchips"></div>
+  <div class="flabel">演讲嘉宾（人数按姓名去重）</div><div class="chips" id="spkchips"></div>
   <div class="flabel">区域</div><div class="chips" id="areachips"></div>
   <div class="flabel">CES 专项</div><div class="chips" id="ceschips"></div>
   <div class="flabel">职位级别</div><div class="chips" id="lvlchips"></div>
@@ -173,7 +173,7 @@ function matchG(r,g){ const S=F[g]; if(!S.size) return true;
     case 'comp': return S.has(r.comp);
     case 'stat': return statOf(r).some(s=>S.has(s));
     case 'area': return S.has(r.area);
-    case 'spk': return r.sgroups.includes('AIRA');
+    case 'spk': return spkOf(r).some(s=>S.has(s));
     case 'grd': return S.has(r.grade);
   } return true; }
 function matchQ(r){ if(!q) return true; return (r.name+' '+r.company+' '+r.title+' '+r.email+' '+(r.location||'')).toLowerCase().includes(q); }
@@ -182,9 +182,12 @@ function filtered(){ return ROWS.filter(r=>passExcept(r,null)); }
 function valuesOf(r,g){ switch(g){
     case 'seg': return r.segs; case 'grp': return r.sgroups; case 'ces': return r.ces;
     case 'lvl': return [r.lvl]; case 'rel': return r.rel; case 'comp': return [r.comp];
-    case 'stat': return statOf(r); case 'area': return r.area?[r.area]:[]; case 'spk': return r.sgroups.includes('AIRA')?['演讲嘉宾库']:[]; case 'grd': return r.grade?[r.grade]:[]; } return []; }
+    case 'stat': return statOf(r); case 'area': return r.area?[r.area]:[]; case 'spk': return spkOf(r); case 'grd': return r.grade?[r.grade]:[]; } return []; }
+const SPK=['S级（待邀请演讲嘉宾）','历届演讲嘉宾','　· Humanity & AGI 峰会','　· CES 创新与变现峰会'];
+const personKey=r=>String(r.name||r.email).split(/[（(]/)[0].trim().toLowerCase();
+function spkOf(r){ const o=[]; if(r.grade==='S')o.push(SPK[0]); const a=r.rel.includes('AIRA往届讲者'), c=r.rel.includes('CES峰会讲者'); if(a||c)o.push(SPK[1]); if(a)o.push(SPK[2]); if(c)o.push(SPK[3]); return o; }
 function recount(){ for(const g in F){
-    const cnt={}; ROWS.forEach(r=>{ if(passExcept(r,g)) valuesOf(r,g).forEach(v=>{ cnt[v]=(cnt[v]||0)+1; }); });
+    const cnt={}, seen={}; ROWS.forEach(r=>{ if(passExcept(r,g)) valuesOf(r,g).forEach(v=>{ if(g==='spk'){ const k=v+'|'+personKey(r); if(seen[k])return; seen[k]=1; } cnt[v]=(cnt[v]||0)+1; }); });
     document.querySelectorAll('.chip[data-g="'+g+'"]').forEach(b=>{
       const v=b.dataset.v; b.innerHTML=esc(v)+' <span class="n">· '+(cnt[v]||0)+'</span>'; }); } }
 let panelOpen=false;
@@ -222,7 +225,7 @@ function chipRow(elId, items, g){ const el=document.getElementById(elId); el.inn
 function show(data){ ROWS=data.rows; { const nc=(data.meta&&data.meta.companies)||0; document.getElementById('totals').innerHTML='企业库 <b>'+nc.toLocaleString()+'</b> 家 · 资源总量 <b>'+(nc+data.rows.length).toLocaleString()+'</b>（联系人 '+data.rows.length.toLocaleString()+' + 企业 '+nc.toLocaleString()+'）'; }
   chipRow('segchips', data.segs, 'seg');
   chipRow('grdchips', data.grades||[], 'grd');
-  chipRow('spkchips', ['演讲嘉宾库'], 'spk');
+  chipRow('spkchips', SPK, 'spk');
   chipRow('areachips', data.areas||[], 'area');
   chipRow('ceschips', data.ceslist, 'ces');
   chipRow('lvlchips', data.lvls, 'lvl');
