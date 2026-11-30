@@ -11,6 +11,8 @@ input[type=text],input[type=password]{width:100%;box-sizing:border-box;padding:1
 .chips{margin:6px 0 10px;display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid #9998;border-radius:999px;padding:4px 10px;font-size:12.5px;cursor:pointer;background:transparent;color:inherit}
 .chip.on{background:#2563eb;color:#fff;border-color:#2563eb}
+.tab{flex:1;padding:9px;border-radius:8px;border:1px solid #9998;background:#fff;color:#111;font-size:15px}
+.tab.on{background:#2563eb;color:#fff;border-color:#2563eb}
 .chip .n{opacity:.75}
 .chip.on .n{opacity:.9}
 .flabel{font-size:12.5px;opacity:.6;margin:10px 0 0}
@@ -38,10 +40,10 @@ button{padding:6px 14px;border-radius:8px;border:1px solid #9998;background:tran
 <div id="app" style="display:none">
   <h1>联系人总库</h1>
   <div class="sub" id="count"></div>
-  <div class="sub" style="margin:2px 0 0">企业资源库（广交会名录）：<b>286,258 家公司</b> · 资源总量 <b>504,761</b>（联系人 218,503 + 企业 286,258）</div>
+  <div class="sub" style="margin:2px 0 0" id="totals"></div>
   <div style="display:flex;gap:8px;margin:10px 0 2px">
-    <button id="tabPeople" style="flex:1;padding:9px;background:var(--hatch-widget-accent,#2563eb);color:#fff;border:none;border-radius:8px">联系人（人）</button>
-    <button id="tabComp" style="flex:1;padding:9px;border-radius:8px">企业库（公司 · 广交会）</button>
+    <button id="tabPeople" class="tab on">联系人</button>
+    <button id="tabComp" class="tab">企业库</button>
   </div>
   <div id="peopleApp">
   <input type="text" id="q" placeholder="搜姓名 / 公司 / 职位 / 邮箱 / 城市">
@@ -68,10 +70,11 @@ button{padding:6px 14px;border-radius:8px;border:1px solid #9998;background:tran
   <div id="compApp" style="display:none">
   <div class="sub" id="ccount">企业库未加载。</div>
   <input type="text" id="cq" placeholder="搜公司名 / 产品 / 国家 / 城市">
+  <div class="flabel">来源</div><div class="chips" id="csrcchips"></div>
   <div class="flabel">角色</div><div class="chips" id="crochips"></div>
   <div class="flabel">行业</div><div class="chips" id="cindchips"></div>
   <div class="flabel">大洲</div><div class="chips" id="ccnchips"></div>
-  <table><thead><tr><th>公司</th><th>国家/城市</th><th>行业</th><th>角色</th><th>产品</th><th>网站</th></tr></thead><tbody id="ctb"></tbody></table>
+  <table><thead><tr><th>公司</th><th>国家/城市</th><th>行业</th><th>角色</th><th>产品</th><th>网站</th><th>联系人</th></tr></thead><tbody id="ctb"></tbody></table>
   <div class="pager"><button id="cprev">上一页</button><span id="cpg"></span><button id="cnext">下一页</button></div>
   </div>
 </div>
@@ -149,7 +152,7 @@ function render(){ const f=filtered();
 function chipRow(elId, items, g){ const el=document.getElementById(elId); el.innerHTML='';
   items.forEach(s=>{ const b=document.createElement('button'); b.className='chip'; b.dataset.g=g; b.dataset.v=s; b.textContent=s;
     b.onclick=()=>{ F[g].has(s)?F[g].delete(s):F[g].add(s); b.classList.toggle('on'); page=0; render(); }; el.appendChild(b); }); }
-function show(data){ ROWS=data.rows;
+function show(data){ ROWS=data.rows; { const nc=(data.meta&&data.meta.companies)||0; document.getElementById('totals').innerHTML='企业库 <b>'+nc.toLocaleString()+'</b> 家 · 资源总量 <b>'+(nc+data.rows.length).toLocaleString()+'</b>（联系人 '+data.rows.length.toLocaleString()+' + 企业 '+nc.toLocaleString()+'）'; }
   chipRow('segchips', data.segs, 'seg');
   chipRow('grdchips', data.grades||[], 'grd');
   chipRow('spkchips', ['演讲嘉宾库'], 'spk');
@@ -181,7 +184,7 @@ document.getElementById('export').onclick=()=>{ const f=filtered();
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='contacts-filtered.csv'; a.click(); URL.revokeObjectURL(a.href); };
 document.getElementById('wipe').onclick=()=>{localStorage.removeItem('contacts_pw');location.reload();};
 (async()=>{ const saved=localStorage.getItem('contacts_pw'); if(saved){ try{ await tryOpen(saved); }catch(e){ localStorage.removeItem('contacts_pw'); } } })();
-let CO=null, cq='', cpage=0; const CF={ro:new Set(),ind:new Set(),cn:new Set()};
+let CO=null, cq='', cpage=0; const CF={ro:new Set(),ind:new Set(),cn:new Set(),src:new Set()};
 async function unlockFile(file,pw){
   const enc = await (await fetch(file, {cache:'no-store'})).json();
   const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
@@ -194,13 +197,15 @@ function cfiltered(){ return CO.rows.filter(r=>{
   if(CF.ro.size && !CF.ro.has(r.ro)) return false;
   if(CF.ind.size && !CF.ind.has(r.i)) return false;
   if(CF.cn.size && !CF.cn.has(r.cn)) return false;
+  if(CF.src.size && !(r.s||[]).some(x=>CF.src.has(x))) return false;
   if(cq && !(r.n+' '+(r.p||'')+' '+r.c+' '+(r.ct||'')).toLowerCase().includes(cq)) return false;
   return true; }); }
 function crender(){ const f=cfiltered(); const pages=Math.max(1,Math.ceil(f.length/PAGE)); if(cpage>=pages)cpage=pages-1; if(cpage<0)cpage=0;
-  document.getElementById('ccount').textContent='企业库（广交会名录）：共 '+CO.rows.length+' 家，当前筛选 '+f.length+' 家';
+  document.getElementById('ccount').textContent='企业库：共 '+CO.rows.length+' 家，当前筛选 '+f.length+' 家';
   const tb=document.getElementById('ctb'); tb.innerHTML='';
   f.slice(cpage*PAGE,(cpage+1)*PAGE).forEach(r=>{ const tr=document.createElement('tr');
-    tr.innerHTML='<td><b>'+esc(r.n)+'</b></td><td>'+esc(r.c)+(r.ct?' · '+esc(r.ct):'')+'</td><td>'+esc(r.i)+'</td><td>'+esc(r.ro)+'</td><td>'+esc(r.p||'')+'</td><td>'+(r.w?'<a href="'+esc(r.w)+'" target="_blank" rel="noopener">网站</a>':'')+'</td>';
+    tr.innerHTML='<td><b>'+esc(r.n)+'</b></td><td>'+esc(r.c)+(r.ct?' · '+esc(r.ct):'')+'</td><td>'+esc(r.i)+'</td><td>'+esc(r.ro)+'</td><td>'+esc(r.p||'')+'</td><td>'+(r.w?'<a href="'+esc(r.w)+'" target="_blank" rel="noopener">网站</a>':'')+'</td><td>'+(r.k?'<a href="#" class="ppl">'+r.k+' 人</a>':'')+'</td>';
+    const a=tr.querySelector('.ppl'); if(a) a.onclick=(ev)=>{ev.preventDefault(); showPeople(r.n);};
     tb.appendChild(tr); });
   document.getElementById('cpg').textContent='第 '+(cpage+1)+' / '+pages+' 页'; }
 function cchipRow(elId, items, g){ const el=document.getElementById(elId); el.innerHTML='';
@@ -208,13 +213,16 @@ function cchipRow(elId, items, g){ const el=document.getElementById(elId); el.in
     b.onclick=()=>{ CF[g].has(v)?CF[g].delete(v):CF[g].add(v); cpage=0; cchipRow(elId, items, g); crender(); };
     el.appendChild(b); }); }
 async function loadCompanies(){ if(CO){ crender(); return; }
-  document.getElementById('ccount').textContent='企业库加载中…（286,258 家，数据较大，请稍等）';
+  document.getElementById('ccount').textContent='企业库加载中…（数据较大，请稍等）';
   try{ CO = await unlockFile('companies.enc.json', localStorage.getItem('contacts_pw'));
-    cchipRow('crochips', CO.facets.roles, 'ro'); cchipRow('cindchips', CO.facets.industries, 'ind'); cchipRow('ccnchips', CO.facets.continents, 'cn');
+    cchipRow('csrcchips', CO.facets.sources||[], 'src'); cchipRow('crochips', CO.facets.roles, 'ro'); cchipRow('cindchips', CO.facets.industries, 'ind'); cchipRow('ccnchips', CO.facets.continents, 'cn');
     crender();
   }catch(e){ document.getElementById('ccount').textContent='企业库加载失败，请刷新页面重试。'; } }
-document.getElementById('tabComp').onclick=()=>{ document.getElementById('peopleApp').style.display='none'; document.getElementById('compApp').style.display='block'; loadCompanies(); };
-document.getElementById('tabPeople').onclick=()=>{ document.getElementById('compApp').style.display='none'; document.getElementById('peopleApp').style.display='block'; };
+function setTab(t){ document.getElementById('tabPeople').classList.toggle('on',t==='p'); document.getElementById('tabComp').classList.toggle('on',t==='c');
+  document.getElementById('peopleApp').style.display=t==='p'?'block':'none'; document.getElementById('compApp').style.display=t==='c'?'block':'none'; }
+function showPeople(name){ setTab('p'); const i=document.getElementById('q'); i.value=name; q=name.trim().toLowerCase(); page=0; render(); window.scrollTo(0,0); }
+document.getElementById('tabComp').onclick=()=>{ setTab('c'); loadCompanies(); };
+document.getElementById('tabPeople').onclick=()=>{ setTab('p'); };
 document.getElementById('cq').addEventListener('input',e=>{cq=e.target.value.trim().toLowerCase();cpage=0;if(CO)crender();});
 document.getElementById('cprev').onclick=()=>{if(cpage>0){cpage--;crender();}};
 document.getElementById('cnext').onclick=()=>{cpage++;crender();};
