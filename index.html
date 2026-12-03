@@ -117,13 +117,15 @@ function attachAnnotations(data, extra){
   ANNOTATIONS=extra;
   return {hits,history,intros,fills};
 }
+function sourceLine(r){
+  return r.sources&&r.sources.length?'<div style="font-size:11px;opacity:.7;margin-top:2px">来源：'+esc(r.sources.join('；'))+'</div>':'';
+}
 function historyDetail(r){
-  const src=r.sources&&r.sources.length?'来源：'+esc(r.sources.join('；')):'';
-  const a=r._annotation;if(!a||!(a[1]||a[2]||a[5]))return src?'<details class="ann-detail"><summary>备注</summary><div>'+src+'</div></details>':'';
+  const a=r._annotation;if(!a||!(a[1]||a[2]||a[5]))return '';
   const raw=a[1]?'往来：'+esc(a[1]):'';
   const review=a[5]?'复核：'+esc(a[5]):'';
   const counts=(a[3]!==''||a[4]!=='')?'复核计数：我方 '+esc(a[3]||'—')+' 封 · 对方 '+esc(a[4]||'—')+' 封':'';
-  return '<details class="ann-detail"><summary>备注</summary><div>'+[src,raw,review,counts,a[2]?'审核说明：'+esc(a[2]):''].filter(Boolean).join('</div><div>')+'</div></details>';
+  return '<details class="ann-detail"><summary>备注</summary><div>'+[raw,review,counts,a[2]?'审核说明：'+esc(a[2]):''].filter(Boolean).join('</div><div>')+'</div></details>';
 }
 function personCompanyDetail(r){
   const a=r._annotation;if(!a||!a[6])return '';
@@ -213,7 +215,7 @@ function render(){ syncAreaSub(); const f=filtered();
   document.getElementById('pg').textContent='第 '+(page+1)+' / '+pages+' 页';
   renderBar(f.length);
   document.getElementById('tb').innerHTML=f.slice(page*PAGE,page*PAGE+PAGE).map(r=>
-    '<tr><td>'+esc(r.name)+historyDetail(r)+'</td><td>'+esc(r.company)+personCompanyDetail(r)+'</td><td>'+esc(r.title)+'</td><td>'+(r.email?esc(r.email):(r.wechat?'微信：'+esc(r.wechat):''))+'</td><td>'+
+    '<tr><td>'+esc(r.name)+sourceLine(r)+historyDetail(r)+'</td><td>'+esc(r.company)+personCompanyDetail(r)+'</td><td>'+esc(r.title)+'</td><td>'+(r.email?esc(r.email):(r.wechat?'微信：'+esc(r.wechat):''))+'</td><td>'+
     (r.linkedin?'<a href="'+esc(r.linkedin)+'" target="_blank" rel="noopener">主页</a>':'')+'</td><td>'+
     (r.grade?'<span class="tag'+(r.grade==='S'?' warn':'')+'">等级 '+esc(r.grade)+'</span>':'')+
     (r.cesst?'<span class="tag'+(r.cesst==='禁止联系'?' warn':'')+'">CES·'+esc(r.cesst)+'</span>':'')+
@@ -252,8 +254,8 @@ document.getElementById('prev').onclick=()=>{if(page>0){page--;render();}};
 document.getElementById('next').onclick=()=>{page++;render();};
 document.getElementById('export').onclick=()=>{ const f=filtered();
   const cell=v=>'"'+(v||'').replace(/"/g,'""')+'"';
-  const lines=[['姓名','公司','职位','邮箱','LinkedIn','城市','区域','行业','级别','历史关系','完整度','CES状态','CES专项','来源'].join(',')];
-  f.forEach(r=>lines.push([r.name,r.company,r.title,r.email,r.linkedin,r.location,r.area,r.sector,r.lvl,r.rel.join(' / '),r.comp,r.cesst,r.ces.join(' / '),r.sgroups.join(' / ')].map(cell).join(',')));
+  const lines=[['姓名','公司','职位','邮箱','LinkedIn','城市','区域','行业','级别','历史关系','完整度','CES状态','CES专项','来源','原始来源'].join(',')];
+  f.forEach(r=>lines.push([r.name,r.company,r.title,r.email,r.linkedin,r.location,r.area,r.sector,r.lvl,r.rel.join(' / '),r.comp,r.cesst,r.ces.join(' / '),r.sgroups.join(' / '),(r.sources||[]).join(' / ')].map(cell).join(',')));
   const blob=new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='contacts-filtered.csv'; a.click(); URL.revokeObjectURL(a.href); };
 document.getElementById('wipe').onclick=()=>{localStorage.removeItem('contacts_pw');location.reload();};
