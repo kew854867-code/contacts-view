@@ -15,6 +15,9 @@ input[type=text],input[type=password]{width:100%;box-sizing:border-box;padding:1
 .tab.on{background:#2563eb;color:#fff;border-color:#2563eb}
 .chip .n{opacity:.75}
 .chip.on .n{opacity:.9}
+#lang{display:flex;width:max-content;margin:0 0 10px auto;border:1px solid #9998;border-radius:8px;overflow:hidden}
+#lang button{border:0;border-radius:0;padding:5px 12px;font-size:13px}
+#lang button.on{background:#2563eb;color:#fff}
 .flabel{font-size:12.5px;opacity:.6;margin:10px 0 0}
 #selbar{position:sticky;top:0;z-index:5;background:#eef3fe;border:1px solid #2563eb55;border-radius:10px;padding:8px 10px;margin:10px 0;font-size:13px}
 @media (prefers-color-scheme:dark){#selbar{background:#1c2a4a}}
@@ -31,58 +34,99 @@ button{padding:6px 14px;border-radius:8px;border:1px solid #9998;background:tran
 .ann-detail{margin:4px 0;font-size:12px;line-height:1.5;overflow-wrap:anywhere;max-width:32em}.ann-detail summary{cursor:pointer;color:#2563eb}.ann-detail div{margin:3px 0}.ann-source{opacity:.65}
 @media(max-width:600px){.ann-detail summary{white-space:nowrap}.ann-detail[open]{min-width:11rem;max-width:18rem}}
 </style></head><body>
+<div id="lang" role="group" aria-label="语言 / Language"><button data-lang="zh" lang="zh-CN">中文</button><button data-lang="en" lang="en">English</button></div>
 <div id="gate">
-  <h1>联系人总库</h1>
-  <div class="sub">输入密码打开。密码只保存在你这台设备的浏览器里，下次自动打开。</div>
-  <input type="password" id="pw" placeholder="输入密码" autocomplete="current-password">
+  <h1 data-en="Contacts Database">联系人总库</h1>
+  <div class="sub" data-en="Enter the password to open. It is stored only in this browser on this device, so the page opens automatically next time.">输入密码打开。密码只保存在你这台设备的浏览器里，下次自动打开。</div>
+  <input type="password" id="pw" placeholder="输入密码" data-en-ph="Password" autocomplete="current-password">
   <div style="height:10px"></div>
-  <button id="open" style="width:100%;padding:10px">打开</button>
+  <button id="open" style="width:100%;padding:10px" data-en="Open">打开</button>
   <div class="err" id="gerr"></div>
 </div>
 <div id="app" style="display:none">
-  <h1>联系人总库</h1>
+  <h1 data-en="Contacts Database">联系人总库</h1>
   <div class="sub" id="count"></div>
   <div class="sub" style="margin:2px 0 0" id="totals"></div>
   <div class="sub" id="annstatus" style="margin:4px 0 0" role="status"></div>
   <div style="display:flex;gap:8px;margin:10px 0 2px">
-    <button id="tabPeople" class="tab on">联系人</button>
-    <button id="tabComp" class="tab">企业库</button>
+    <button id="tabPeople" class="tab on" data-en="Contacts">联系人</button>
+    <button id="tabComp" class="tab" data-en="Companies">企业库</button>
   </div>
   <div id="peopleApp">
-  <input type="text" id="q" placeholder="搜姓名 / 公司 / 职位 / 邮箱 / 城市">
+  <input type="text" id="q" placeholder="搜姓名 / 公司 / 职位 / 邮箱 / 城市" data-en-ph="Search name / company / title / email / city">
   <div id="selbar"></div>
   <div id="panel" style="display:none">
-  <div class="sub" style="margin:4px 0 0">筛选规则：<b>不同行</b>的条件要<b>同时满足</b>（漏斗式，越选越少）；<b>同一行</b>选多个是<b>累加</b>（满足任意一个即可）。每个选项的数字会随已选条件实时变化。</div>
-  <div class="flabel">行业分类（每人只归一类，加总 = 全库总数）</div><div class="chips" id="segchips"></div>
-  <div class="flabel">资源等级（S 核心保护 · A 高价值 · B 商务资源 · C 常规推广 · U 待核查 · X 不可用）</div><div class="chips" id="grdchips"></div>
-  <div class="flabel">演讲嘉宾（人数按姓名去重）</div><div class="chips" id="spkchips"></div>
-  <div class="flabel">区域</div><div class="chips" id="areachips"></div>
-  <div class="flabel">CES 专项</div><div class="chips" id="ceschips"></div>
-  <div class="flabel">职位级别</div><div class="chips" id="lvlchips"></div>
-  <div class="flabel">历史关系</div><div class="chips" id="relchips"></div>
-  <div class="flabel">联系方式完整度</div><div class="chips" id="compchips"></div>
-  <div class="flabel">状态（CES / 邮件许可）</div><div class="chips" id="statchips"></div>
+  <div class="sub" style="margin:4px 0 0" data-en="How filters work: conditions on &lt;b&gt;different rows&lt;/b&gt; must &lt;b&gt;all be met&lt;/b&gt; (each one narrows the list); several options on the &lt;b&gt;same row&lt;/b&gt; &lt;b&gt;add up&lt;/b&gt; (matching any one is enough). The number on each option updates with your selection.">筛选规则：<b>不同行</b>的条件要<b>同时满足</b>（漏斗式，越选越少）；<b>同一行</b>选多个是<b>累加</b>（满足任意一个即可）。每个选项的数字会随已选条件实时变化。</div>
+  <div class="flabel" data-en="Industry (one per person; adds up to the full database)">行业分类（每人只归一类，加总 = 全库总数）</div><div class="chips" id="segchips"></div>
+  <div class="flabel" data-en="Tier (S Core, protected · A High value · B Business contact · C General outreach · U To verify · X Unusable)">资源等级（S 核心保护 · A 高价值 · B 商务资源 · C 常规推广 · U 待核查 · X 不可用）</div><div class="chips" id="grdchips"></div>
+  <div class="flabel" data-en="Speakers (counted by unique name)">演讲嘉宾（人数按姓名去重）</div><div class="chips" id="spkchips"></div>
+  <div class="flabel" data-en="Region">区域</div><div class="chips" id="areachips"></div>
+  <div class="flabel" data-en="CES tracks">CES 专项</div><div class="chips" id="ceschips"></div>
+  <div class="flabel" data-en="Seniority">职位级别</div><div class="chips" id="lvlchips"></div>
+  <div class="flabel" data-en="Relationship">历史关系</div><div class="chips" id="relchips"></div>
+  <div class="flabel" data-en="Profile completeness">联系方式完整度</div><div class="chips" id="compchips"></div>
+  <div class="flabel" data-en="Status (CES / email permission)">状态（CES / 邮件许可）</div><div class="chips" id="statchips"></div>
   </div>
-  <table><thead><tr><th>姓名</th><th>公司</th><th>职位</th><th>邮箱</th><th>LinkedIn</th><th>标签</th></tr></thead><tbody id="tb"></tbody></table>
-  <div class="pager"><button id="prev">上一页</button><span id="pg"></span><button id="next">下一页</button>
-  <button id="export">导出当前筛选 CSV</button>
-  <span style="flex:1"></span><button id="wipe">清除本机密码</button></div>
+  <table><thead><tr><th data-en="Name">姓名</th><th data-en="Company">公司</th><th data-en="Title">职位</th><th data-en="Email">邮箱</th><th data-en="LinkedIn">LinkedIn</th><th data-en="Tags">标签</th></tr></thead><tbody id="tb"></tbody></table>
+  <div class="pager"><button id="prev" data-en="Previous">上一页</button><span id="pg"></span><button id="next" data-en="Next">下一页</button>
+  <button id="export" data-en="Export filtered CSV">导出当前筛选 CSV</button>
+  <span style="flex:1"></span><button id="wipe" data-en="Forget password on this device">清除本机密码</button></div>
   </div>
   <div id="compApp" style="display:none">
-  <div class="sub" id="ccount">企业库未加载。</div>
-  <input type="text" id="cq" placeholder="搜公司名 / 产品 / 国家 / 城市">
-  <div class="flabel">来源</div><div class="chips" id="csrcchips"></div>
-  <div class="flabel">角色</div><div class="chips" id="crochips"></div>
-  <div class="flabel">行业</div><div class="chips" id="cindchips"></div>
-  <div class="flabel">大洲</div><div class="chips" id="ccnchips"></div>
-  <table><thead><tr><th>公司</th><th>国家/城市</th><th>行业</th><th>角色</th><th>产品</th><th>网站</th><th>联系人</th></tr></thead><tbody id="ctb"></tbody></table>
-  <div class="pager"><button id="cprev">上一页</button><span id="cpg"></span><button id="cnext">下一页</button></div>
+  <div class="sub" id="ccount"></div>
+  <input type="text" id="cq" placeholder="搜公司名 / 产品 / 国家 / 城市" data-en-ph="Search company / product / country / city">
+  <div class="flabel" data-en="Source">来源</div><div class="chips" id="csrcchips"></div>
+  <div class="flabel" data-en="Role">角色</div><div class="chips" id="crochips"></div>
+  <div class="flabel" data-en="Industry">行业</div><div class="chips" id="cindchips"></div>
+  <div class="flabel" data-en="Continent">大洲</div><div class="chips" id="ccnchips"></div>
+  <table><thead><tr><th data-en="Company">公司</th><th data-en="Country / City">国家/城市</th><th data-en="Industry">行业</th><th data-en="Role">角色</th><th data-en="Products">产品</th><th data-en="Website">网站</th><th data-en="Contacts">联系人</th></tr></thead><tbody id="ctb"></tbody></table>
+  <div class="pager"><button id="cprev" data-en="Previous">上一页</button><span id="cpg"></span><button id="cnext" data-en="Next">下一页</button></div>
   </div>
 </div>
 <script>
+/* ---------- 中英切换 / language switch ----------
+   数据本身保持中文（筛选、匹配都用中文原值），只在显示时翻译。没有译文的内容原样显示中文。
+   EN = 通用标签（公开）；i18n.enc.json = 来源/备注/公司简介的译文，每条用它自己的中文原文当钥匙加密，
+   没解开联系人数据就读不出来；products-en.json = 产品词。维护方法见 contacts-db/i18n/README.md */
+let LANG=(()=>{ const u=new URLSearchParams(location.search).get('lang'); if(u==='en'||u==='zh')return u; try{return localStorage.getItem('contacts_lang')==='en'?'en':'zh';}catch(e){return 'zh';} })();
+const ui=(zh,en)=>LANG==='en'?en:zh;
+const num=n=>Number(n).toLocaleString('en-US');
+const HAN=/[㐀-鿿]/;
+const EN={"房地产/建筑":"Real Estate / Construction","AI/软件/互联网":"AI / Software / Internet","未分类":"Unclassified","待核查":"To verify","机器人/自动驾驶":"Robotics / Autonomous Driving","高校/学术":"Universities / Academia","其他行业":"Other industries","投资/金融":"Investment / Finance","传媒/娱乐":"Media / Entertainment","教育/媒体/咨询":"Education / Media / Consulting","法律/专业服务":"Legal / Professional Services","物流/供应链":"Logistics / Supply Chain","制造/工业/汽车":"Manufacturing / Industrial / Automotive","医疗/生命科学":"Healthcare / Life Sciences","电子与智能硬件":"Electronics & Smart Hardware","零售/消费品":"Retail / Consumer Goods","政府/非营利":"Government / Nonprofit","餐饮/食品服务":"Restaurants / Food Service","能源/环保":"Energy / Environment","安防":"Security","人力/招聘":"HR / Recruiting","大型科技":"Big Tech","酒店/住宿":"Hotels / Lodging","养老/康养":"Senior Care / Wellness","医疗":"Healthcare","其他":"Other","未分类/其他":"Unclassified / Other","硅谷":"Silicon Valley","拉斯维加斯":"Las Vegas","美国其他地区":"Rest of US","中国":"China","亚洲其他":"Rest of Asia","欧洲":"Europe","北美其他":"Rest of North America","南美洲":"South America","大洋洲":"Oceania","非洲":"Africa","亚洲":"Asia","北美洲":"North America","波士顿/新英格兰":"Boston / New England","佐治亚":"Georgia (US)","纽约都会区":"New York metro area","S级（待邀请演讲嘉宾）":"S-tier (speakers to invite)","历届演讲嘉宾":"Past speakers","Humanity & AGI 峰会":"Humanity & AGI Summit","CES 创新与变现峰会":"CES Innovation & Monetization Summit","创始人/CEO":"Founder / CEO","高管/VP":"Executive / VP","总监":"Director","经理":"Manager","教授/学者":"Professor / Scholar","未知":"Unknown","邮件双向往来":"Two-way email","LinkedIn一度好友":"LinkedIn 1st-degree","S级邀请目标":"S-tier invitation target","AIRA往届讲者":"Past AIRA speaker","CES峰会讲者":"CES summit speaker","CASPA资源":"CASPA contact","APEX资源":"APEX contact","CES往届活动":"Past CES event","活动报名":"Event registration","CES主表资源":"CES master list","MIE线索":"MIE lead","Humanity & AGI 峰会报名":"Humanity & AGI Summit registration","CES 峰会报名":"CES summit registration","邮件噪音(建议移出)":"Email noise (suggest removing)","完整":"Complete","基本完整":"Mostly complete","部分":"Partial","残缺":"Incomplete","已联系":"Contacted","已有资源":"Existing contact","禁止联系":"Do not contact","已退信":"Bounced","CES已联系":"CES: contacted","CES已有资源":"CES: existing contact","未标注":"Not marked","机器人整机":"Complete robots","我主办·Humanity & AGI 峰会":"Hosted by me · Humanity & AGI Summit","我主办·CES 创新与变现峰会":"Hosted by me · CES Innovation & Monetization Summit","AIRA 邀请与往来":"AIRA invitations & correspondence","邮件往来":"Email correspondence","LinkedIn 好友":"LinkedIn connections","哈佛中国论坛":"Harvard China Forum","其他 Luma 活动":"Other Luma events","Luma 活动":"Luma events","MIE 线索·购买名单":"MIE leads · purchased list","其他来源":"Other sources","采购商":"Buyer","供应商":"Supplier","采购商兼供应商":"Buyer & Supplier","联系人所在公司":"Contact's company","展会名录":"Trade show directory","联系人":"Contacts","医疗与养老":"Healthcare & Senior Care","食品与农业":"Food & Agriculture","服装与纺织":"Apparel & Textiles","工业机械与零部件":"Industrial Machinery & Components","家居与家具":"Home & Furniture","建筑/建材/房地产":"Construction / Building Materials / Real Estate","汽车与出行":"Automotive & Mobility","餐饮与商用厨房":"Foodservice & Commercial Kitchen","机器人与自动化":"Robotics & Automation","酒店与清洁":"Hospitality & Cleaning","物流与仓储":"Logistics & Warehousing","公司名及域名匹配":"Matched by company name and domain","公司名匹配，域名未核对":"Matched by company name; domain not checked","中国香港":"Hong Kong","中国澳门":"Macau","中国台湾":"Taiwan","香港":"Hong Kong","也门共和国":"Yemen","其他国家":"Other countries","孟加拉":"Bangladesh","孟加拉国":"Bangladesh","阿联酋":"United Arab Emirates","阿拉伯联合酋长国":"United Arab Emirates","土耳其":"Türkiye","捷克":"Czechia","哈尔科夫":"Kharkiv","威尔明顿":"Wilmington","红木城":"Redwood City","迪拜":"Dubai","北京":"Beijing","迈阿密":"Miami","布拉格":"Prague","帕洛阿尔托":"Palo Alto","洛斯加托斯":"Los Gatos","南旧金山":"South San Francisco","慕尼黑":"Munich","柏林":"Berlin","东京":"Tokyo","伯克利":"Berkeley","纽约":"New York","布鲁塞尔":"Brussels","乔治敦":"George Town","西雅图":"Seattle","布宜诺斯艾利斯":"Buenos Aires","特拉维夫":"Tel Aviv","维尔纽斯":"Vilnius","圣马特奥":"San Mateo","阿蒙克":"Armonk","杭州":"Hangzhou","拉马特甘":"Ramat Gan","旧金山":"San Francisco","东莞":"Dongguan","圣克拉拉":"Santa Clara","圣何塞":"San Jose","上海":"Shanghai","深圳":"Shenzhen","广州":"Guangzhou","苏州":"Suzhou","成都":"Chengdu","武汉":"Wuhan","西安":"Xi'an","南京":"Nanjing","宁波":"Ningbo","厦门":"Xiamen","青岛":"Qingdao","天津":"Tianjin","重庆":"Chongqing","佛山":"Foshan"};
+const PRIV=new Map(); let PROD=null, privKey='';
+const COUNTRY=(()=>{ const m={}; try{ const z=new Intl.DisplayNames(['zh-CN'],{type:'region',fallback:'none'}), e=new Intl.DisplayNames(['en'],{type:'region',fallback:'none'});
+  for(let a=65;a<91;a++)for(let b=65;b<91;b++){ const c=String.fromCharCode(a,b); const n=z.of(c), x=e.of(c); if(n&&x&&!m[n])m[n]=x; } }catch(err){} return m; })();
+const look=s=>Object.hasOwn(EN,s)?EN[s]:PRIV.has(s)?PRIV.get(s):Object.hasOwn(COUNTRY,s)?COUNTRY[s]:null;
+const HIST=/^往来: ([我她])发 (\d+) 封 \/ 对方发 (\d+) 封; 首次 ([^;]*); 最近 ([^;]*?)(?:; 最近一封主题: ([\s\S]*))?$/;
+function enOne(s){
+  let m=look(s); if(m!==null) return m;
+  if(m=s.match(HIST)) return 'Correspondence: sent '+m[2]+', received '+m[3]+'; first '+m[4]+'; latest '+m[5]+(m[6]!==undefined?'; latest subject: '+m[6]:'');
+  if(m=s.match(/^按 Gmail 导出邮件（(.+?)，已排除垃圾邮件）逐封统计，([^；]+)$/)) return 'Counted email by email from the Gmail export ('+m[1]+', spam excluded), '+m[2];
+  if(m=s.match(/^原备注「([\s\S]+)」计数或日期有误，已更正$/)) return 'The original note “'+enOne(m[1])+'” had a wrong count or date and has been corrected';
+  return null;
+}
+function L(s){
+  if(LANG!=='en'||!s||!HAN.test(s)) return s;
+  const pre=s.startsWith('　· ')?'　· ':''; if(pre) s=s.slice(pre.length);
+  let r=enOne(s);
+  if(r===null&&s.includes('；')){ const p=s.split('；').map(x=>x.trim()); if(p.some(x=>enOne(x)!==null)) r=p.map(x=>enOne(x)??x).join('; '); }
+  if(r===null&&s.includes('，')){ const p=s.split('，').map(x=>x.trim()).map(enOne); if(p.every(x=>x!==null)) r=p.join(', '); }
+  return pre+(r===null?s:r);
+}
+function LP(s){ if(LANG!=='en'||!s||!HAN.test(s)) return s;
+  return s.split(/\s*[,，、;；]\s*/).filter(Boolean).map(x=>(PROD&&Object.hasOwn(PROD,x))?PROD[x]:L(x)).join(', '); }
+const enHay=r=>LANG==='en'?(r._en??=' '+[...(r.sources||[]),r.location].filter(x=>x&&HAN.test(x)).map(L).join(' ')):'';
+const enHayC=r=>LANG==='en'?(r._en??=' '+[LP(r.p||''),L(r.c),L(r.ct||'')].join(' ')):'';
+function applyStatic(){
+  document.documentElement.lang=ui('zh-CN','en'); document.title=ui('联系人总库','Contacts Database');
+  document.querySelectorAll('[data-en]').forEach(e=>{ e._zh??=e.innerHTML; e.innerHTML=ui(e._zh,e.dataset.en); });
+  document.querySelectorAll('[data-en-ph]').forEach(e=>{ e._zh??=e.placeholder; e.placeholder=ui(e._zh,e.dataset.enPh); });
+  document.querySelectorAll('#lang button').forEach(b=>{ const on=b.dataset.lang===LANG; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
+}
 let ROWS=[], q='', page=0; const PAGE=50;
 const F={seg:new Set(),grp:new Set(),ces:new Set(),lvl:new Set(),rel:new Set(),comp:new Set(),stat:new Set(),area:new Set(),spk:new Set(),grd:new Set()};
 const GLABEL={seg:'行业',spk:'嘉宾',area:'区域',ces:'CES专项',lvl:'级别',rel:'关系',comp:'完整度',stat:'状态',grp:'来源',grd:'等级'};
+const GLABEL_EN={seg:'Industry',spk:'Speakers',area:'Region',ces:'CES tracks',lvl:'Seniority',rel:'Relationship',comp:'Completeness',stat:'Status',grp:'Source',grd:'Tier'};
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 async function unlock(pw){
@@ -118,18 +162,18 @@ function attachAnnotations(data, extra){
   return {hits,history,intros,fills};
 }
 function sourceLine(r){
-  return r.sources&&r.sources.length?'<div style="font-size:11px;opacity:.7;margin-top:2px">来源：'+esc(r.sources.join('；'))+'</div>':'';
+  return r.sources&&r.sources.length?'<div style="font-size:11px;opacity:.7;margin-top:2px">'+ui('来源：','Source: ')+esc(r.sources.map(L).join(ui('；','; ')))+'</div>':'';
 }
 function historyDetail(r){
   const a=r._annotation;if(!a||!(a[1]||a[2]||a[5]))return '';
-  const raw=a[1]?'往来：'+esc(a[1]):'';
-  const review=a[5]?'复核：'+esc(a[5]):'';
-  const counts=(a[3]!==''||a[4]!=='')?'复核计数：我方 '+esc(a[3]||'—')+' 封 · 对方 '+esc(a[4]||'—')+' 封':'';
-  return '<details class="ann-detail"><summary>备注</summary><div>'+[raw,review,counts,a[2]?'审核说明：'+esc(a[2]):''].filter(Boolean).join('</div><div>')+'</div></details>';
+  const raw=a[1]?ui('往来：'+esc(a[1]),esc(L(a[1]))):'';
+  const review=a[5]?ui('复核：','Review: ')+esc(L(a[5])):'';
+  const counts=(a[3]!==''||a[4]!=='')?ui('复核计数：我方 '+esc(a[3]||'—')+' 封 · 对方 '+esc(a[4]||'—')+' 封','Reviewed count: sent '+esc(a[3]||'—')+' · received '+esc(a[4]||'—')):'';
+  return '<details class="ann-detail"><summary>'+ui('备注','Notes')+'</summary><div>'+[raw,review,counts,a[2]?ui('审核说明：','Review notes: ')+esc(L(a[2])):''].filter(Boolean).join('</div><div>')+'</div></details>';
 }
 function personCompanyDetail(r){
   const a=r._annotation;if(!a||!a[6])return '';
-  return '<details class="ann-detail"><summary>公司简介</summary><div>'+esc(a[6])+'</div>'+(a[7]?'<div>总部：'+esc(a[7])+'</div>':'')+'</details>';
+  return '<details class="ann-detail"><summary>'+ui('公司简介','About the company')+'</summary><div>'+esc(L(a[6]))+'</div>'+(a[7]?'<div>'+ui('总部：','HQ: ')+esc(L(a[7]))+'</div>':'')+'</details>';
 }
 function websiteHost(s){
   const m=String(s||'').trim().toLowerCase().match(/^(?:https?:\/\/)?(?:www\.)?([^\s\/:?#]+)(?:[\/:?#]|$)/);
@@ -159,7 +203,7 @@ function attachCompanyAnnotations(co, extra){
 }
 function companyProfileDetail(r){
   const p=r._companyProfile;if(!p)return '';
-  return '<details class="ann-detail"><summary>公司简介</summary><div>'+esc(p[0])+'</div>'+(p[1]?'<div>总部：'+esc(p[1])+'</div>':'')+(p[2]?'<div>行业：'+esc(p[2])+'</div>':'')+'<div class="ann-source">'+esc(p[3])+'</div></details>';
+  return '<details class="ann-detail"><summary>'+ui('公司简介','About the company')+'</summary><div>'+esc(L(p[0]))+'</div>'+(p[1]?'<div>'+ui('总部：','HQ: ')+esc(L(p[1]))+'</div>':'')+(p[2]?'<div>'+ui('行业：','Industry: ')+esc(L(p[2]))+'</div>':'')+'<div class="ann-source">'+esc(L(p[3]))+'</div></details>';
 }
 
 function statOf(r){ const s=[]; if(r.cesst==='已联系')s.push('CES已联系'); if(r.cesst==='已有资源')s.push('CES已有资源');
@@ -180,7 +224,7 @@ function matchG(r,g){ const S=F[g]; if(!S.size) return true;
 const AREA_SUB={'拉斯维加斯':'美国其他地区'}; const SUBL=a=>'　· '+a;
 function areaVals(r){ if(!r.area||r.area==='(空)')return []; const p=AREA_SUB[r.area]; return p?[p,SUBL(r.area)]:[r.area]; }
 const REL_SHOW=['邮件双向往来','LinkedIn一度好友'];
-function matchQ(r){ if(!q) return true; return (r.name+' '+r.company+' '+r.title+' '+r.email+' '+(r.wechat||'')+' '+(r.location||'')+' '+r.sources.join(' ')).toLowerCase().includes(q); }
+function matchQ(r){ if(!q) return true; return (r.name+' '+r.company+' '+r.title+' '+r.email+' '+(r.wechat||'')+' '+(r.location||'')+' '+r.sources.join(' ')+enHay(r)).toLowerCase().includes(q); }
 function passExcept(r,except){ for(const g in F){ if(g!==except && !matchG(r,g)) return false; } return matchQ(r); }
 function filtered(){ return ROWS.filter(r=>passExcept(r,null)); }
 function valuesOf(r,g){ switch(g){
@@ -193,16 +237,17 @@ function spkOf(r){ const o=[]; if(r.grade==='S')o.push(SPK[0]); const a=r.rel.in
 function recount(){ for(const g in F){
     const cnt={}, seen={}; ROWS.forEach(r=>{ if(passExcept(r,g)) valuesOf(r,g).forEach(v=>{ if(g==='spk'){ const k=v+'|'+personKey(r); if(seen[k])return; seen[k]=1; } cnt[v]=(cnt[v]||0)+1; }); });
     document.querySelectorAll('.chip[data-g="'+g+'"]').forEach(b=>{
-      const v=b.dataset.v; b.innerHTML=esc(v)+' <span class="n">· '+(cnt[v]||0)+'</span>'; }); } }
+      const v=b.dataset.v; b.innerHTML=esc(L(v))+' <span class="n">· '+(cnt[v]||0)+'</span>'; }); } }
 let panelOpen=false;
 function renderBar(n){ const parts=[];
-  for(const g in F){ if(F[g].size) parts.push(GLABEL[g]+'：'+[...F[g]].join('、')); }
+  for(const g in F){ if(F[g].size) parts.push(esc(ui(GLABEL[g]+'：'+[...F[g]].join('、'),GLABEL_EN[g]+': '+[...F[g]].map(v=>L(v).trim()).join(', ')))); }
   const bar=document.getElementById('selbar');
   const nsel=parts.length+(q?1:0);
-  bar.innerHTML='<button id="clearAll" style="float:right;margin-left:6px;padding:2px 10px;font-size:12.5px"'+(nsel?'':' disabled')+'>清除全部</button>'+
-    '<button id="togglePanel" style="float:right;padding:2px 10px;font-size:12.5px">'+(panelOpen?'收起筛选 ▴':'展开筛选 ▾')+'</button>'+
-    (nsel? '已选 '+nsel+' 组条件（同时满足）：'+parts.join(' ＋ ')+(q?' ＋ 搜索「'+esc(q)+'」':'')+'<br>共 <b>'+n+'</b> 人'
-         : '未选筛选条件 · 共 <b>'+n+'</b> 人');
+  bar.innerHTML='<button id="clearAll" style="float:right;margin-left:6px;padding:2px 10px;font-size:12.5px"'+(nsel?'':' disabled')+'>'+ui('清除全部','Clear all')+'</button>'+
+    '<button id="togglePanel" style="float:right;padding:2px 10px;font-size:12.5px">'+(panelOpen?ui('收起筛选 ▴','Hide filters ▴'):ui('展开筛选 ▾','Show filters ▾'))+'</button>'+
+    (nsel? ui('已选 '+nsel+' 组条件（同时满足）：'+parts.join(' ＋ ')+(q?' ＋ 搜索「'+esc(q)+'」':'')+'<br>共 <b>'+n+'</b> 人',
+              nsel+(nsel===1?' condition: ':' conditions (all must match): ')+parts.concat(q?['Search “'+esc(q)+'”']:[]).join(' + ')+'<br><b>'+num(n)+'</b> '+(n===1?'contact':'contacts'))
+         : ui('未选筛选条件 · 共 <b>'+n+'</b> 人','No filters selected · <b>'+num(n)+'</b> contacts'));
   document.getElementById('clearAll').onclick=clearAll;
   document.getElementById('togglePanel').onclick=()=>{ panelOpen=!panelOpen;
     document.getElementById('panel').style.display=panelOpen?'block':'none'; renderBar(filtered().length); }; }
@@ -211,22 +256,27 @@ function clearAll(){ for(const g in F) F[g].clear(); q=''; document.getElementBy
 function syncAreaSub(){ for(const [c,par] of Object.entries(AREA_SUB)){ const v=SUBL(c), show=F.area.has(par); if(!show&&F.area.has(v))F.area.delete(v); document.querySelectorAll('.chip[data-g="area"]').forEach(b=>{ if(b.dataset.v===v){ b.style.display=show?'':'none'; if(!show)b.classList.remove('on'); } }); } }
 function render(){ syncAreaSub(); const f=filtered();
   const pages=Math.max(1,Math.ceil(f.length/PAGE)); if(page>=pages)page=pages-1; if(page<0)page=0;
-  document.getElementById('count').textContent='筛选出 '+f.length+' 人 · 全库 '+ROWS.length+' 人（默认按重要程度排序）';
-  document.getElementById('pg').textContent='第 '+(page+1)+' / '+pages+' 页';
+  document.getElementById('count').textContent=ui('筛选出 '+f.length+' 人 · 全库 '+ROWS.length+' 人（默认按重要程度排序）',num(f.length)+' of '+num(ROWS.length)+' contacts (sorted by importance)');
+  document.getElementById('pg').textContent=ui('第 '+(page+1)+' / '+pages+' 页','Page '+num(page+1)+' of '+num(pages));
   renderBar(f.length);
   document.getElementById('tb').innerHTML=f.slice(page*PAGE,page*PAGE+PAGE).map(r=>
-    '<tr><td>'+esc(r.name)+sourceLine(r)+historyDetail(r)+'</td><td>'+esc(r.company)+personCompanyDetail(r)+'</td><td>'+esc(r.title)+'</td><td>'+(r.email?esc(r.email):(r.wechat?'微信：'+esc(r.wechat):''))+'</td><td>'+
-    (r.linkedin?'<a href="'+esc(r.linkedin)+'" target="_blank" rel="noopener">主页</a>':'')+'</td><td>'+
-    (r.grade?'<span class="tag'+(r.grade==='S'?' warn':'')+'">等级 '+esc(r.grade)+'</span>':'')+
-    (r.cesst?'<span class="tag'+(r.cesst==='禁止联系'?' warn':'')+'">CES·'+esc(r.cesst)+'</span>':'')+
-    (r.perm==='已退信'?'<span class="tag warn">已退信</span>':'')+
-    r.ces.map(s=>'<span class="tag">'+esc(s)+'</span>').join('')+
-    (r.area?'<span class="tag">'+esc(r.area)+'</span>':'')+(r.location?'<span class="tag">'+esc(r.location)+'</span>':'')+'</td></tr>').join('');
+    '<tr><td>'+esc(r.name)+sourceLine(r)+historyDetail(r)+'</td><td>'+esc(r.company)+personCompanyDetail(r)+'</td><td>'+esc(r.title)+'</td><td>'+(r.email?esc(r.email):(r.wechat?ui('微信：','WeChat: ')+esc(r.wechat):''))+'</td><td>'+
+    (r.linkedin?'<a href="'+esc(r.linkedin)+'" target="_blank" rel="noopener">'+ui('主页','Profile')+'</a>':'')+'</td><td>'+
+    (r.grade?'<span class="tag'+(r.grade==='S'?' warn':'')+'">'+ui('等级 ','Tier ')+esc(r.grade)+'</span>':'')+
+    (r.cesst?'<span class="tag'+(r.cesst==='禁止联系'?' warn':'')+'">CES·'+esc(L(r.cesst))+'</span>':'')+
+    (r.perm==='已退信'?'<span class="tag warn">'+esc(L('已退信'))+'</span>':'')+
+    r.ces.map(s=>'<span class="tag">'+esc(L(s))+'</span>').join('')+
+    (r.area?'<span class="tag">'+esc(L(r.area))+'</span>':'')+(r.location?'<span class="tag">'+esc(L(r.location))+'</span>':'')+'</td></tr>').join('');
   recount(); }
 function chipRow(elId, items, g){ const el=document.getElementById(elId); el.innerHTML='';
-  items.forEach(s=>{ const b=document.createElement('button'); b.className='chip'; b.dataset.g=g; b.dataset.v=s; b.textContent=s;
+  items.forEach(s=>{ const b=document.createElement('button'); b.className='chip'; b.dataset.g=g; b.dataset.v=s; b.textContent=L(s);
     b.onclick=()=>{ F[g].has(s)?F[g].delete(s):F[g].add(s); b.classList.toggle('on'); page=0; render(); }; el.appendChild(b); }); }
-function show(data){ ROWS=data.rows; { const nc=(data.meta&&data.meta.companies)||0; document.getElementById('totals').innerHTML='企业库 <b>'+nc.toLocaleString()+'</b> 家 · 资源总量 <b>'+(nc+data.rows.length).toLocaleString()+'</b>（联系人 '+data.rows.length.toLocaleString()+' + 企业 '+nc.toLocaleString()+'）'; }
+let NCOMP=0, ANNSTATS;
+function renderHead(){ const nc=num(NCOMP), np=num(ROWS.length), all=num(NCOMP+ROWS.length);
+  document.getElementById('totals').innerHTML=ui('企业库 <b>'+nc+'</b> 家 · 资源总量 <b>'+all+'</b>（联系人 '+np+' + 企业 '+nc+'）','<b>'+nc+'</b> companies · <b>'+all+'</b> records in total ('+np+' contacts + '+nc+' companies)');
+  const st=ANNSTATS;
+  if(st!==undefined) document.getElementById('annstatus').textContent=st?ui('已加载往来备注 '+num(st.history)+' 人 · 公司简介 '+num(st.intros)+' 人 · 行业补全 '+num(st.fills)+' 人','Loaded: correspondence notes for '+num(st.history)+' contacts · company profiles for '+num(st.intros)+' · industry filled in for '+num(st.fills)):ui('补充备注暂未加载；原有联系人数据不受影响。','Extra notes did not load; the contact data itself is not affected.'); }
+function show(data){ ROWS=data.rows; NCOMP=(data.meta&&data.meta.companies)||0; renderHead();
   chipRow('segchips', data.segs, 'seg');
   chipRow('grdchips', data.grades||[], 'grd');
   chipRow('spkchips', SPK, 'spk');
@@ -242,25 +292,23 @@ async function tryOpen(pw){
   const data=await unlock(pw);let stats=null;
   try{stats=attachAnnotations(data,await unlockFile('annotations.enc.json',pw));}
   catch(e){ANNOTATIONS=null;}
-  localStorage.setItem('contacts_pw',pw);show(data);
-  document.getElementById('annstatus').textContent=stats?'已加载往来备注 '+stats.history.toLocaleString()+' 人 · 公司简介 '+stats.intros.toLocaleString()+' 人 · 行业补全 '+stats.fills.toLocaleString()+' 人':'补充备注暂未加载；原有联系人数据不受影响。';
+  localStorage.setItem('contacts_pw',pw);ANNSTATS=stats;show(data);if(LANG==='en')await loadPrivate();
 }
 document.getElementById('open').onclick=async()=>{
   const pw=document.getElementById('pw').value; document.getElementById('gerr').textContent='';
-  try{ await tryOpen(pw); }catch(e){ document.getElementById('gerr').textContent='密码不对，解不开。'; }};
+  try{ await tryOpen(pw); }catch(e){ document.getElementById('gerr').innerHTML='<span data-en="Wrong password.">密码不对，解不开。</span>'; applyStatic(); }};
 document.getElementById('pw').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('open').click(); });
 document.getElementById('q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();page=0;render();});
 document.getElementById('prev').onclick=()=>{if(page>0){page--;render();}};
 document.getElementById('next').onclick=()=>{page++;render();};
 document.getElementById('export').onclick=()=>{ const f=filtered();
   const cell=v=>'"'+(v||'').replace(/"/g,'""')+'"';
-  const lines=[['姓名','公司','职位','邮箱','LinkedIn','城市','区域','行业','级别','历史关系','完整度','CES状态','CES专项','来源','原始来源'].join(',')];
-  f.forEach(r=>lines.push([r.name,r.company,r.title,r.email,r.linkedin,r.location,r.area,r.sector,r.lvl,r.rel.join(' / '),r.comp,r.cesst,r.ces.join(' / '),r.sgroups.join(' / '),(r.sources||[]).join(' / ')].map(cell).join(',')));
+  const lines=[ui(['姓名','公司','职位','邮箱','LinkedIn','城市','区域','行业','级别','历史关系','完整度','CES状态','CES专项','来源','原始来源'],['Name','Company','Title','Email','LinkedIn','City','Region','Industry','Seniority','Relationship','Completeness','CES status','CES tracks','Source group','Original source']).join(',')];
+  f.forEach(r=>lines.push([r.name,r.company,r.title,r.email,r.linkedin,L(r.location),L(r.area),L(r.sector),L(r.lvl),r.rel.map(L).join(' / '),L(r.comp),L(r.cesst),r.ces.map(L).join(' / '),r.sgroups.map(L).join(' / '),(r.sources||[]).map(L).join(' / ')].map(cell).join(',')));
   const blob=new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='contacts-filtered.csv'; a.click(); URL.revokeObjectURL(a.href); };
 document.getElementById('wipe').onclick=()=>{localStorage.removeItem('contacts_pw');location.reload();};
-(async()=>{ const saved=localStorage.getItem('contacts_pw'); if(saved){ try{ await tryOpen(saved); }catch(e){ localStorage.removeItem('contacts_pw'); } } })();
-let CO=null, cq='', cpage=0; const CF={ro:new Set(),ind:new Set(),cn:new Set(),src:new Set()};
+let CO=null, cstate='none', cq='', cpage=0; const CF={ro:new Set(),ind:new Set(),cn:new Set(),src:new Set()};
 async function unlockFile(file,pw){
   const enc = await (await fetch(file, {cache:'no-store'})).json();
   const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
@@ -274,26 +322,30 @@ function cfiltered(){ return CO.rows.filter(r=>{
   if(CF.ind.size && !CF.ind.has(r.i)) return false;
   if(CF.cn.size && !CF.cn.has(r.cn)) return false;
   if(CF.src.size && !(r.s||[]).some(x=>CF.src.has(x))) return false;
-  if(cq && !(r.n+' '+(r.p||'')+' '+r.c+' '+(r.ct||'')).toLowerCase().includes(cq)) return false;
+  if(cq && !(r.n+' '+(r.p||'')+' '+r.c+' '+(r.ct||'')+enHayC(r)).toLowerCase().includes(cq)) return false;
   return true; }); }
+function cmsg(n){ document.getElementById('ccount').textContent= cstate==='ready'?ui('企业库：共 '+CO.rows.length+' 家，当前筛选 '+n+' 家',num(n)+' of '+num(CO.rows.length)+' companies')
+  : cstate==='loading'?ui('企业库加载中…（数据较大，请稍等）','Loading companies… (large file, please wait)')
+  : cstate==='error'?ui('企业库加载失败，请刷新页面重试。','Companies failed to load. Refresh the page to try again.'):ui('企业库未加载。','Companies not loaded.'); }
 function crender(){ const f=cfiltered(); const pages=Math.max(1,Math.ceil(f.length/PAGE)); if(cpage>=pages)cpage=pages-1; if(cpage<0)cpage=0;
-  document.getElementById('ccount').textContent='企业库：共 '+CO.rows.length+' 家，当前筛选 '+f.length+' 家';
+  cstate='ready'; cmsg(f.length);
   const tb=document.getElementById('ctb'); tb.innerHTML='';
   f.slice(cpage*PAGE,(cpage+1)*PAGE).forEach(r=>{ const tr=document.createElement('tr');
-    tr.innerHTML='<td><b>'+esc(r.n)+'</b>'+companyProfileDetail(r)+'</td><td>'+esc(r.c)+(r.ct?' · '+esc(r.ct):'')+'</td><td>'+esc(r.i)+'</td><td>'+esc(r.ro)+'</td><td>'+esc(r.p||'')+'</td><td>'+(r.w?'<a href="'+esc(r.w)+'" target="_blank" rel="noopener">网站</a>':'')+'</td><td>'+(r.k?'<a href="#" class="ppl">'+r.k+' 人</a>':'')+'</td>';
+    tr.innerHTML='<td><b>'+esc(r.n)+'</b>'+companyProfileDetail(r)+'</td><td>'+esc(L(r.c))+(r.ct?' · '+esc(L(r.ct)):'')+'</td><td>'+esc(L(r.i))+'</td><td>'+esc(L(r.ro))+'</td><td>'+esc(LP(r.p||''))+'</td><td>'+(r.w?'<a href="'+esc(r.w)+'" target="_blank" rel="noopener">'+ui('网站','Website')+'</a>':'')+'</td><td>'+(r.k?'<a href="#" class="ppl">'+ui(r.k+' 人',num(r.k)+(r.k===1?' contact':' contacts'))+'</a>':'')+'</td>';
     const a=tr.querySelector('.ppl'); if(a) a.onclick=(ev)=>{ev.preventDefault(); showPeople(r.n);};
     tb.appendChild(tr); });
-  document.getElementById('cpg').textContent='第 '+(cpage+1)+' / '+pages+' 页'; }
+  document.getElementById('cpg').textContent=ui('第 '+(cpage+1)+' / '+pages+' 页','Page '+num(cpage+1)+' of '+num(pages)); }
 function cchipRow(elId, items, g){ const el=document.getElementById(elId); el.innerHTML='';
-  items.forEach(([v,n])=>{ const b=document.createElement('button'); b.className='chip'+(CF[g].has(v)?' on':''); b.textContent=v+' · '+n;
+  items.forEach(([v,n])=>{ const b=document.createElement('button'); b.className='chip'+(CF[g].has(v)?' on':''); b.textContent=L(v)+' · '+ui(n,num(n));
     b.onclick=()=>{ CF[g].has(v)?CF[g].delete(v):CF[g].add(v); cpage=0; cchipRow(elId, items, g); crender(); };
     el.appendChild(b); }); }
 async function loadCompanies(){ if(CO){ crender(); return; }
-  document.getElementById('ccount').textContent='企业库加载中…（数据较大，请稍等）';
+  cstate='loading'; cmsg();
   try{ CO = await unlockFile('companies.enc.json', localStorage.getItem('contacts_pw')); attachCompanyAnnotations(CO,ANNOTATIONS);
-    cchipRow('csrcchips', CO.facets.sources||[], 'src'); cchipRow('crochips', CO.facets.roles, 'ro'); cchipRow('cindchips', CO.facets.industries, 'ind'); cchipRow('ccnchips', CO.facets.continents, 'cn');
-    crender();
-  }catch(e){ document.getElementById('ccount').textContent='企业库加载失败，请刷新页面重试。'; } }
+    if(LANG==='en'){ await loadProducts(); await loadPrivate(); }
+    cchips(); crender();
+  }catch(e){ CO=null; cstate='error'; cmsg(); } }
+function cchips(){ cchipRow('csrcchips', CO.facets.sources||[], 'src'); cchipRow('crochips', CO.facets.roles, 'ro'); cchipRow('cindchips', CO.facets.industries, 'ind'); cchipRow('ccnchips', CO.facets.continents, 'cn'); }
 function setTab(t){ document.getElementById('tabPeople').classList.toggle('on',t==='p'); document.getElementById('tabComp').classList.toggle('on',t==='c');
   document.getElementById('peopleApp').style.display=t==='p'?'block':'none'; document.getElementById('compApp').style.display=t==='c'?'block':'none'; }
 function showPeople(name){ setTab('p'); const i=document.getElementById('q'); i.value=name; q=name.trim().toLowerCase(); page=0; render(); window.scrollTo(0,0); }
@@ -302,4 +354,29 @@ document.getElementById('tabPeople').onclick=()=>{ setTab('p'); };
 document.getElementById('cq').addEventListener('input',e=>{cq=e.target.value.trim().toLowerCase();cpage=0;if(CO)crender();});
 document.getElementById('cprev').onclick=()=>{if(cpage>0){cpage--;crender();}};
 document.getElementById('cnext').onclick=()=>{cpage++;crender();};
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const sha=s=>crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
+async function loadPrivate(){   // 用页面里已解锁的中文原文，逐条解开对应译文
+  const want=new Set(), add=s=>{ if(s&&HAN.test(s)&&!PRIV.has(s)){ want.add(s); if(s.includes('；')) s.split('；').forEach(x=>want.add(x.trim())); } };
+  ROWS.forEach(r=>(r.sources||[]).forEach(add));
+  if(ANNOTATIONS){ ANNOTATIONS.a.forEach(a=>[1,2,5,6,7].forEach(i=>add(a[i]))); ANNOTATIONS.p.forEach(p=>[2,3].forEach(i=>add(p[i]))); }
+  const todo=[...want].filter(s=>!PRIV.has(s)&&!HIST.test(s)); if(!todo.length||privKey===String(todo.length)) return; privKey=String(todo.length);
+  try{
+    const d=(await (await fetch('i18n.enc.json')).json()).t;
+    await Promise.all(todo.map(async s=>{ const ct=d[hex(await sha('id|'+s)).slice(0,24)]; if(!ct) return;
+      const k=await crypto.subtle.importKey('raw',await sha('key|'+s),'AES-GCM',false,['decrypt']);
+      PRIV.set(s,new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(12)},k,b64(ct)))); }));
+    ROWS.forEach(r=>{ delete r._en; });
+  }catch(e){ privKey=''; }
+  render();
+}
+async function loadProducts(){ if(!PROD) try{ PROD=await (await fetch('products-en.json')).json(); }catch(e){} }
+async function setLang(l){ LANG=l; try{localStorage.setItem('contacts_lang',l);}catch(e){}
+  const u=new URL(location.href); if(u.searchParams.has('lang')){ u.searchParams.delete('lang'); history.replaceState(null,'',u); }
+  applyStatic(); if(!CO) cmsg(); if(!ROWS.length) return;
+  renderHead(); render(); if(CO){ cchips(); crender(); }
+  if(l==='en'){ await loadPrivate(); if(CO){ await loadProducts(); CO.rows.forEach(r=>{ delete r._en; }); crender(); } } }
+document.querySelectorAll('#lang button').forEach(b=>{ b.onclick=()=>setLang(b.dataset.lang); });
+applyStatic(); cmsg();
+(async()=>{ const saved=localStorage.getItem('contacts_pw'); if(saved){ try{ await tryOpen(saved); }catch(e){ localStorage.removeItem('contacts_pw'); } } })();
 </script></body></html>
