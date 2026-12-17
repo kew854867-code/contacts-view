@@ -98,9 +98,13 @@ const COUNTRY=(()=>{ const m={}; try{ const z=new Intl.DisplayNames(['zh-CN'],{t
   for(let a=65;a<91;a++)for(let b=65;b<91;b++){ const c=String.fromCharCode(a,b); const n=z.of(c), x=e.of(c); if(n&&x&&!m[n])m[n]=x; } }catch(err){} return m; })();
 const look=s=>Object.hasOwn(EN,s)?EN[s]:PRIV.has(s)?PRIV.get(s):Object.hasOwn(COUNTRY,s)?COUNTRY[s]:null;
 const HIST=/^往来: ([我她])发 (\d+) 封 \/ 对方发 (\d+) 封; 首次 ([^;]*); 最近 ([^;]*?)(?:; 最近一封主题: ([\s\S]*))?$/;
+function splitNote(t){   // 邮件主题后面可能用「；」接着人工备注：从第一段有译文的地方切开；主题本身保留原文
+  for(let i=(t||'').indexOf('；');i>=0;i=t.indexOf('；',i+1)){ const n=t.slice(i+1); if(look(n)!==null||look(n.split('；')[0])!==null) return [t.slice(0,i),n]; }
+  return [t,''];
+}
 function enOne(s){
-  let m=look(s)??look(s.replace(/\s+/g,'').replace(/[.。]$/,'')); if(m!==null) return m;   // 「新 西 兰.」这类写法先去空格和句点
-  if(m=s.match(HIST)) return 'Correspondence: sent '+m[2]+', received '+m[3]+'; first '+m[4]+'; latest '+m[5]+(m[6]!==undefined?'; latest subject: '+m[6]:'');
+  let m=look(s)??look(s.replace(/[\s\ue000-\uf8ff]+/g,'').replace(/[.。]$/,'')); if(m!==null) return m;   // 「新 西 兰.」这类写法先去空格和句点
+  if(m=s.match(HIST)){ const note=splitNote(m[6])[1]; return note?enOne(s.slice(0,s.length-note.length-1))+'; '+L(note):'Correspondence: sent '+m[2]+', received '+m[3]+'; first '+m[4]+'; latest '+m[5]+(m[6]!==undefined?'; latest subject: '+m[6]:''); }
   if(m=s.match(/^按 Gmail 导出邮件（(.+?)，已排除垃圾邮件）逐封统计，([^；]+)$/)) return 'Counted email by email from the Gmail export ('+m[1]+', spam excluded), '+m[2];
   if(m=s.match(/^原备注「([\s\S]+)」计数或日期有误，已更正$/)) return 'The original note “'+enOne(m[1])+'” had a wrong count or date and has been corrected';
   return null;
@@ -114,7 +118,7 @@ function L(s){
   return pre+(r===null?s:r);
 }
 function LP(s){ if(LANG!=='en'||!s||!HAN.test(s)) return s;
-  return [...new Set(s.split(/\s*[,，、;；]\s*/).filter(Boolean).flatMap(x=>prodOne(x)??[L(x)]))].join(', '); }
+  return [...new Set(s.split(/\s*[,，、;；|｜]\s*/).filter(Boolean).flatMap(x=>prodOne(x)??[L(x)]))].join(', '); }
 function prodOne(x){   // 产品词：先整词查，再处理尾部句号、重复拼接（照明产品照明产品）、「其他X」、空格并列；查不全就返回 null 保留原文
   const g=k=>PROD&&Object.hasOwn(PROD,k)?PROD[k]:null; let m;
   x=x.trim().replace(/[\s.。]+$/,''); const hit=g(x); if(hit) return [hit];
@@ -366,12 +370,12 @@ document.getElementById('cnext').onclick=()=>{cpage++;crender();};
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 const sha=s=>crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
 async function loadPrivate(){   // 用页面里已解锁的中文原文，逐条解开对应译文
-  const want=new Set(), add=s=>{ if(s&&HAN.test(s)&&!PRIV.has(s)){ want.add(s); if(s.includes('；')) s.split('；').forEach(x=>want.add(x.trim())); } };
+  const want=new Set(), add=s=>{ if(s&&HAN.test(s)&&!PRIV.has(s)){ want.add(s); if(s.includes('；')){ const p=s.split('；'); p.forEach((x,i)=>{ want.add(x.trim()); if(i&&HIST.test(s)) want.add(p.slice(i).join('；')); }); } } };
   ROWS.forEach(r=>(r.sources||[]).forEach(add));
   if(ANNOTATIONS){ ANNOTATIONS.a.forEach(a=>[1,2,5,6,7].forEach(i=>add(a[i]))); ANNOTATIONS.p.forEach(p=>[2,3].forEach(i=>add(p[i]))); }
   const todo=[...want].filter(s=>!PRIV.has(s)&&!HIST.test(s)); if(!todo.length||privKey===String(todo.length)) return; privKey=String(todo.length);
   try{
-    const d=(await (await fetch('i18n.enc.json')).json()).t;
+    const d=(await (await fetch('i18n.enc.json',{cache:'no-cache'})).json()).t;
     await Promise.all(todo.map(async s=>{ const ct=d[hex(await sha('id|'+s)).slice(0,24)]; if(!ct) return;
       const k=await crypto.subtle.importKey('raw',await sha('key|'+s),'AES-GCM',false,['decrypt']);
       PRIV.set(s,new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(12)},k,b64(ct)))); }));
@@ -379,7 +383,7 @@ async function loadPrivate(){   // 用页面里已解锁的中文原文，逐条
   }catch(e){ privKey=''; }
   render();
 }
-async function loadProducts(){ if(!PROD) try{ PROD=await (await fetch('products-en.json')).json(); }catch(e){} }
+async function loadProducts(){ if(!PROD) try{ PROD=await (await fetch('products-en.json',{cache:'no-cache'})).json(); }catch(e){} }
 async function setLang(l){ LANG=l; try{localStorage.setItem('contacts_lang',l);}catch(e){}
   const u=new URL(location.href); if(u.searchParams.has('lang')){ u.searchParams.delete('lang'); history.replaceState(null,'',u); }
   applyStatic(); if(!CO) cmsg(); if(!ROWS.length) return;
