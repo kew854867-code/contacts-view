@@ -98,8 +98,8 @@ const COUNTRY=(()=>{ const m={}; try{ const z=new Intl.DisplayNames(['zh-CN'],{t
   for(let a=65;a<91;a++)for(let b=65;b<91;b++){ const c=String.fromCharCode(a,b); const n=z.of(c), x=e.of(c); if(n&&x&&!m[n])m[n]=x; } }catch(err){} return m; })();
 const look=s=>Object.hasOwn(EN,s)?EN[s]:PRIV.has(s)?PRIV.get(s):Object.hasOwn(COUNTRY,s)?COUNTRY[s]:null;
 const HIST=/^往来: ([我她])发 (\d+) 封 \/ 对方发 (\d+) 封; 首次 ([^;]*); 最近 ([^;]*?)(?:; 最近一封主题: ([\s\S]*))?$/;
-function splitNote(t){   // 邮件主题后面可能用「；」接着人工备注：从第一段有译文的地方切开；主题本身保留原文
-  for(let i=(t||'').indexOf('；');i>=0;i=t.indexOf('；',i+1)){ const n=t.slice(i+1); if(look(n)!==null||look(n.split('；')[0])!==null) return [t.slice(0,i),n]; }
+function splitNote(t){   // 邮件主题后面可能用「；」或「｜」接着人工备注：从第一段有译文的地方切开；主题本身保留原文
+  for(let i=0;i<(t||'').length;i++) if(t[i]==='；'||t[i]==='｜'){ const n=t.slice(i+1); if(look(n)!==null||look(n.split('；')[0])!==null) return [t.slice(0,i),n]; }
   return [t,''];
 }
 function enOne(s){
@@ -370,7 +370,7 @@ document.getElementById('cnext').onclick=()=>{cpage++;crender();};
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 const sha=s=>crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
 async function loadPrivate(){   // 用页面里已解锁的中文原文，逐条解开对应译文
-  const want=new Set(), add=s=>{ if(s&&HAN.test(s)&&!PRIV.has(s)){ want.add(s); if(s.includes('；')){ const p=s.split('；'); p.forEach((x,i)=>{ want.add(x.trim()); if(i&&HIST.test(s)) want.add(p.slice(i).join('；')); }); } } };
+  const want=new Set(), add=s=>{ if(s&&HAN.test(s)&&!PRIV.has(s)){ want.add(s); if(HIST.test(s)) s.split('｜').slice(1).forEach(x=>want.add(x)); if(s.includes('；')){ const p=s.split('；'); p.forEach((x,i)=>{ want.add(x.trim()); if(i&&HIST.test(s)) want.add(p.slice(i).join('；')); }); } } };
   ROWS.forEach(r=>(r.sources||[]).forEach(add));
   if(ANNOTATIONS){ ANNOTATIONS.a.forEach(a=>[1,2,5,6,7].forEach(i=>add(a[i]))); ANNOTATIONS.p.forEach(p=>[2,3].forEach(i=>add(p[i]))); }
   const todo=[...want].filter(s=>!PRIV.has(s)&&!HIST.test(s)); if(!todo.length||privKey===String(todo.length)) return; privKey=String(todo.length);
